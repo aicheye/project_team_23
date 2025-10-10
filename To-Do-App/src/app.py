@@ -1,0 +1,102 @@
+import os
+from flask import Flask, request, redirect, url_for, render_template
+import pymysql
+from datetime import datetime, timezone
+
+app = Flask(__name__)
+
+# ---------------------
+# Database connection. In your Terminal/Console/Powershell, run
+# export TODO_DB_USER="your_username"
+# export TODO_DB_PASSWORD="your_password"
+# ---------------------
+
+def get_db_config():
+    return {
+        'host': os.environ.get('TODO_DB_HOST', 'riku.shoshin.uwaterloo.ca'),
+        'user': os.environ.get('TODO_DB_USER'),
+        'password': os.environ.get('TODO_DB_PASSWORD'),
+        'database': os.environ.get('TODO_DB_NAME', 'SE101_Team_23'),
+        'cursorclass': pymysql.cursors.DictCursor
+    }
+
+def connect_db():
+    cfg = get_db_config()
+    if not cfg['user'] or not cfg['password']:
+        raise RuntimeError("Set TODO_DB_USER and TODO_DB_PASSWORD environment variables.")
+    return pymysql.connect(**cfg)
+
+# ---------------------
+# Routes (this is where we will implement our functions)
+# ---------------------
+
+@app.route('/')
+def index():
+    try:
+        conn = connect_db()
+        cursor = conn.cursor()
+        cursor.execute("SELECT * FROM tasks ORDER BY id DESC;")
+        tasks = cursor.fetchall()
+        cursor.close()
+        conn.close()
+        return render_template('index.html', tasks=tasks)
+    except Exception as e:
+        return f"Error loading tasks: {e}"
+    
+
+@app.route('/add', methods=['POST'])
+def add():
+    """
+    TODO: Implement add() function.
+    Create a new task record. Required fields: title, due_date (optional), notes (optional), userid. Returns the created task id or object.
+    """
+    pass
+
+@app.route('/update/<int:id>', methods=['GET', 'POST'])
+def uupdate(id):
+    """
+    TODO: Implement update(task_id, fields) function.
+    Update fields on an existing task (title, due_date, notes, status, userid if needed). Return success/failure.
+    """
+    pass
+
+@app.route('/delete/<int:id>')
+def delete(id):
+    """
+    TODO: Implement delete(task_id) function.
+    Remove a task from the database. Return success/failure.
+    """
+    pass
+
+@app.route('/next')
+def next():
+    """
+    TODO: Implement next_task().
+    Return the next actionable task for the current user.
+    """
+    pass
+
+
+@app.route('/today')
+def today():
+    """
+    TODO: Implement today_tasks().
+    Return all tasks due today for the current user.
+    """
+    pass
+
+
+@app.route('/tomorrow')
+def tomorrow():
+    """
+    TODO: Implement tomorrow_tasks().
+    Return all tasks due tomorrow for the current user.
+    """
+    pass
+
+# ---------------------
+# Run app
+# ---------------------
+
+if __name__ == '__main__':
+    app.run(debug=True)
