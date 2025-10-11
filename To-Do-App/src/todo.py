@@ -55,7 +55,7 @@ def create_table():
 # Routes (this is where we will implement our functions)
 # ---------------------
 
-@app.route('/')
+@app.route('/tasks')
 def index():
     try:
         conn = connect_db()
@@ -69,7 +69,7 @@ def index():
         return f"Error loading tasks: {e}"
     
 
-@app.route('/add', methods=['POST'])
+@app.route('/tasks/add', methods=['POST'])
 def add():
     """
     TODO: Implement add() function.
@@ -77,15 +77,15 @@ def add():
     """
     pass
 
-@app.route('/update/<int:id>', methods=['GET', 'POST'])
-def uupdate(id):
+@app.route('/tasks/update/<int:id>', methods=['GET', 'POST'])
+def update(id):
     """
     TODO: Implement update(task_id, fields) function.
     Update fields on an existing task (title, due_date, notes, status, userid if needed). Return success/failure.
     """
     pass
 
-@app.route('/delete/<int:id>')
+@app.route('/tasks/delete/<int:id>')
 def delete(id):
     """
     TODO: Implement delete(task_id) function.
@@ -93,7 +93,7 @@ def delete(id):
     """
     pass
 
-@app.route('/next')
+@app.route('/tasks/next')
 def next():
     """
     TODO: Implement next_task().
@@ -102,7 +102,7 @@ def next():
     pass
 
 
-@app.route('/today')
+@app.route('/tasks/today')
 def today():
     """
     TODO: Implement today_tasks().
@@ -111,7 +111,7 @@ def today():
     pass
 
 
-@app.route('/tomorrow')
+@app.route('/tasks/tomorrow')
 def tomorrow():
     """
     TODO: Implement tomorrow_tasks().
