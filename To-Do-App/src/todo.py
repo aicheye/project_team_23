@@ -5,6 +5,27 @@ from datetime import datetime, timezone
 
 app = Flask(__name__)
 
+# ---------------------
+# Database connection. In your Terminal/Console/Powershell, run
+# export TODO_DB_USER="your_username"
+# export TODO_DB_PASSWORD="your_password"
+# ---------------------
+
+def get_db_config():
+    return {
+        'host': os.environ.get('TODO_DB_HOST', 'riku.shoshin.uwaterloo.ca'),
+        'user': os.environ.get('TODO_DB_USER'),
+        'password': os.environ.get('TODO_DB_PASSWORD'),
+        'database': os.environ.get('TODO_DB_NAME', 'SE101_Team_23'),
+        'cursorclass': pymysql.cursors.DictCursor
+    }
+
+def connect_db():
+    cfg = get_db_config()
+    if not cfg['user'] or not cfg['password']:
+        raise RuntimeError("Set TODO_DB_USER and TODO_DB_PASSWORD environment variables.")
+    return pymysql.connect(**cfg)
+
 def create_table():
     """Create the tasks table if it doesn't already exist."""
     conn = connect_db()
@@ -29,27 +50,6 @@ def create_table():
     conn.commit()
     cursor.close()
     conn.close()
-
-# ---------------------
-# Database connection. In your Terminal/Console/Powershell, run
-# export TODO_DB_USER="your_username"
-# export TODO_DB_PASSWORD="your_password"
-# ---------------------
-
-def get_db_config():
-    return {
-        'host': os.environ.get('TODO_DB_HOST', 'riku.shoshin.uwaterloo.ca'),
-        'user': os.environ.get('TODO_DB_USER'),
-        'password': os.environ.get('TODO_DB_PASSWORD'),
-        'database': os.environ.get('TODO_DB_NAME', 'SE101_Team_23'),
-        'cursorclass': pymysql.cursors.DictCursor
-    }
-
-def connect_db():
-    cfg = get_db_config()
-    if not cfg['user'] or not cfg['password']:
-        raise RuntimeError("Set TODO_DB_USER and TODO_DB_PASSWORD environment variables.")
-    return pymysql.connect(**cfg)
 
 # ---------------------
 # Routes (this is where we will implement our functions)
