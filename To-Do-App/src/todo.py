@@ -5,6 +5,31 @@ from datetime import datetime, timezone
 
 app = Flask(__name__)
 
+def create_table():
+    """Create the tasks table if it doesn't already exist."""
+    conn = connect_db()
+    cursor = conn.cursor()
+
+    # The syntax below works for MySQL.
+    create_sql = """
+    CREATE TABLE IF NOT EXISTS tasks (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        userid VARCHAR(255) NOT NULL,
+        title VARCHAR(255) NOT NULL,
+        notes TEXT,
+        due_date DATE,
+        status VARCHAR(50) DEFAULT 'pending',
+        priority INT DEFAULT 0,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+    );
+    """
+
+    cursor.execute(create_sql)
+    conn.commit()
+    cursor.close()
+    conn.close()
+
 # ---------------------
 # Database connection. In your Terminal/Console/Powershell, run
 # export TODO_DB_USER="your_username"
@@ -99,4 +124,5 @@ def tomorrow():
 # ---------------------
 
 if __name__ == '__main__':
+    create_table()
     app.run(debug=True)
