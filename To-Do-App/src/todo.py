@@ -93,13 +93,48 @@ def delete(id):
     """
     pass
 
-@app.route('/tasks/next')
+@app.route('/tasks/next', methods=['GET'])
 def next():
     """
     TODO: Implement next_task().
     Return the next actionable task for the current user.
+    Highest priority incomplete task with the nearest due date.
+    If no due date, use created_at timestamp.
     """
-    pass
+    try:
+        conn = connect_db()
+        cursor = conn.cursor()
+
+        cursor.execute("SELECT USER()")
+        userid_row = cursor.fetchone()
+        userid = userid_row["USER()"] if userid_row else None
+
+        # Satisfies charter requirements to catch ALL exceptions
+        if not userid:
+            raise RuntimeError("Could not determine current DB user.")
+        
+        query = """
+            SELECT * FROM TASKS
+            WHERE userid = %s
+                AND (status is NULL OR status NOT IN ('done', 'cancelled'))
+            ORDER BY
+                CASE WHEN due_date IS NULL THEN 1 ELSE 0 END -- prioritize tasks with due dates
+                due_date ASC,
+                priority ASC,
+                created_at ASC,
+            LIMIT 1;
+        """
+
+        cursor.execute(query, (userid,))
+        task = cursor.fetchone()
+        cursor.close()
+        conn.close()
+
+        if not task:
+            return {"message": "No actionable tasks found."}, 404
+
+    except Exception as e:
+        return {"Error": str(e)}, 500
 
 
 @app.route('/tasks/today')
