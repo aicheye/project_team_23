@@ -2,6 +2,7 @@ import os
 from flask import Flask, request, redirect, url_for, render_template
 import pymysql
 from datetime import datetime, timezone
+from typing import Dict, List, Optional, Any
 
 app = Flask(__name__)
 
@@ -12,7 +13,7 @@ app = Flask(__name__)
 # ---------------------
 
 
-def get_db_config():
+def get_db_config() -> Dict[str, Any]:
     return {
         "host": os.environ.get("TODO_DB_HOST", "riku.shoshin.uwaterloo.ca"),
         "user": os.environ.get("TODO_DB_USER"),
@@ -22,7 +23,7 @@ def get_db_config():
     }
 
 
-def connect_db():
+def connect_db() -> pymysql.connections.Connection:
     cfg = get_db_config()
     if not cfg["user"] or not cfg["password"]:
         raise RuntimeError(
@@ -31,7 +32,7 @@ def connect_db():
     return pymysql.connect(**cfg)
 
 
-def create_table():
+def create_table() -> None:
     """Create the tasks table if it doesn't already exist."""
     conn = connect_db()
     cursor = conn.cursor()
@@ -63,7 +64,7 @@ def create_table():
 
 
 @app.route("/tasks")
-def index():
+def index() -> str:
     try:
         conn = connect_db()
         cursor = conn.cursor()
@@ -76,8 +77,8 @@ def index():
         return f"Error loading tasks: {e}"
 
 
-@app.route("/tasks/add", methods=["POST"])
-def add():
+@app.route("/tasks/add/", methods=["POST"])
+def add() -> Dict[str, Optional[Any]]:
     """
     add() creates a new task record. 
     Fields: title, notes (optional), due_date (optional), priority (optional). Returns the created task id or object.
@@ -86,7 +87,7 @@ def add():
 
 
 @app.route("/tasks/update/<int:id>", methods=["GET", "POST"])
-def update(id):
+def update(id: int) -> bool:
     """
     TODO: Implement update(task_id, fields) function.
     Update fields on an existing task (title, notes, due_date, status, if required). Return success/failure.
@@ -95,7 +96,7 @@ def update(id):
 
 
 @app.route("/tasks/delete/<int:id>")
-def delete(id):
+def delete(id: int) -> bool:
     """
     TODO: Implement delete(task_id) function.
     Remove a task from the database. Return success/failure.
@@ -104,7 +105,7 @@ def delete(id):
 
 
 @app.route("/tasks/next")
-def next():
+def next() -> Optional[Dict[str, Any]]:
     """
     TODO: Implement next_task().
     Return the next actionable task for the current user.
@@ -113,7 +114,7 @@ def next():
 
 
 @app.route("/tasks/today")
-def today():
+def today() -> List[Dict[str, Any]]:
     """
     TODO: Implement today_tasks().
     Return all tasks due today for the current user.
@@ -122,7 +123,7 @@ def today():
 
 
 @app.route("/tasks/tomorrow")
-def tomorrow():
+def tomorrow() -> List[Dict[str, Any]]:
     """
     TODO: Implement tomorrow_tasks().
     Return all tasks due tomorrow for the current user.
