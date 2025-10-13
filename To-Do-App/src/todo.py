@@ -1,13 +1,11 @@
 import os
 from datetime import datetime
-from typing import Any, Dict, Final, Optional
+from typing import Any, Dict, Optional
 
 import pymysql
 from flask import Flask, render_template, request
 from flask.typing import ResponseReturnValue
 from pymysql import cursors
-
-DEFAULT_PRIORITY: Final[int] = 0
 
 app = Flask(__name__)
 
@@ -113,8 +111,6 @@ def add() -> ResponseReturnValue:
         priority_str = data.get("priority")
         if priority_str and priority_str.isdigit():
             task["priority"] = int(priority_str)
-        else:
-            task["priority"] = DEFAULT_PRIORITY
 
         if not task["title"]:
             return {"error": "Title is required."}, 400
