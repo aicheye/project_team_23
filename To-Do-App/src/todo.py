@@ -69,8 +69,6 @@ def create_table() -> None:
 
 @app.route("/tasks", methods=["GET"])
 def index() -> ResponseReturnValue:
-@app.route("/tasks", methods=["GET"])
-def index() -> ResponseReturnValue:
     try:
         conn = connect_db()
         cursor = conn.cursor()
@@ -84,7 +82,6 @@ def index() -> ResponseReturnValue:
 
 
 @app.route("/tasks/add/", methods=["POST"])
-def add() -> ResponseReturnValue:
 def add() -> ResponseReturnValue:
     """
     add() creates a new task record.
