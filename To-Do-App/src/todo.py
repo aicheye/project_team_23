@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 from typing import Any, Dict, Final, List, Optional
 
 import pymysql
-from flask import Flask, redirect, render_template, request, url_for
+from flask import Flask, render_template
 from flask.typing import ResponseReturnValue
 
 DEFAULT_PRIORITY: Final[int] = 0
@@ -81,7 +81,7 @@ def index() -> ResponseReturnValue:
         return f"Error loading tasks: {e}", 500
 
 
-@app.route("/tasks/add/", methods=["POST"])
+@app.route("/tasks", methods=["POST"])
 def add() -> ResponseReturnValue:
     """
     add() creates a new task record.
@@ -147,7 +147,7 @@ def add() -> ResponseReturnValue:
     return {"error": "Invalid request method."}, 405
 
 
-@app.route("/tasks/update/<int:id>", methods=["POST"])
+@app.route("/tasks/<int:id>", methods=["PUT"])
 def update(id: int) -> ResponseReturnValue:
     """
     TODO: Implement update(task_id, fields) function.
@@ -156,7 +156,7 @@ def update(id: int) -> ResponseReturnValue:
     pass
 
 
-@app.route("/tasks/delete/<int:id>", methods=["POST"])
+@app.route("/tasks/<int:id>", methods=["DELETE"])
 def delete(id: int) -> ResponseReturnValue:
     """
     TODO: Implement delete(task_id) function.
