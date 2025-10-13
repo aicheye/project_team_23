@@ -69,6 +69,8 @@ def create_table() -> None:
 
 @app.route("/tasks", methods=["GET"])
 def index() -> ResponseReturnValue:
+@app.route("/tasks", methods=["GET"])
+def index() -> ResponseReturnValue:
     try:
         conn = connect_db()
         cursor = conn.cursor()
@@ -78,10 +80,11 @@ def index() -> ResponseReturnValue:
         conn.close()
         return render_template("index.html", tasks=tasks)
     except Exception as e:
-        return f"Error loading tasks: {e}", 200
+        return f"Error loading tasks: {e}", 500
 
 
 @app.route("/tasks/add/", methods=["POST"])
+def add() -> ResponseReturnValue:
 def add() -> ResponseReturnValue:
     """
     add() creates a new task record.
@@ -147,8 +150,8 @@ def add() -> ResponseReturnValue:
     return {"error": "Invalid request method."}, 405
 
 
-@app.route("/tasks/update/<int:id>", methods=["GET", "POST"])
-def update(id: int) -> bool:
+@app.route("/tasks/update/<int:id>", methods=["POST"])
+def update(id: int) -> ResponseReturnValue:
     """
     TODO: Implement update(task_id, fields) function.
     Update fields on an existing task (title, notes, due_date, status, if required). Return success/failure.
@@ -156,8 +159,8 @@ def update(id: int) -> bool:
     pass
 
 
-@app.route("/tasks/delete/<int:id>")
-def delete(id: int) -> bool:
+@app.route("/tasks/delete/<int:id>", methods=["POST"])
+def delete(id: int) -> ResponseReturnValue:
     """
     TODO: Implement delete(task_id) function.
     Remove a task from the database. Return success/failure.
@@ -165,8 +168,8 @@ def delete(id: int) -> bool:
     pass
 
 
-@app.route("/tasks/next")
-def next() -> Optional[Dict[str, Any]]:
+@app.route("/tasks/next", methods=["GET"])
+def next() -> ResponseReturnValue:
     """
     TODO: Implement next_task().
     Return the next actionable task for the current user.
@@ -174,8 +177,8 @@ def next() -> Optional[Dict[str, Any]]:
     pass
 
 
-@app.route("/tasks/today")
-def today() -> List[Dict[str, Any]]:
+@app.route("/tasks/today", methods=["GET"])
+def today() -> ResponseReturnValue:
     """
     TODO: Implement today_tasks().
     Return all tasks due today for the current user.
@@ -183,8 +186,8 @@ def today() -> List[Dict[str, Any]]:
     pass
 
 
-@app.route("/tasks/tomorrow")
-def tomorrow() -> List[Dict[str, Any]]:
+@app.route("/tasks/tomorrow", methods=["GET"])
+def tomorrow() -> ResponseReturnValue:
     """
     TODO: Implement tomorrow_tasks().
     Return all tasks due tomorrow for the current user.
