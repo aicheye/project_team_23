@@ -4,6 +4,7 @@ from typing import Any, Dict
 import pymysql
 from flask import Flask, render_template
 from flask.typing import ResponseReturnValue
+from pymysql import cursors
 
 app = Flask(__name__)
 
@@ -125,12 +126,16 @@ def today() -> ResponseReturnValue:
 
 @app.route("/tasks/tomorrow", methods=["GET"])
 def tomorrow() -> ResponseReturnValue:
-    """
-    TODO: Implement tomorrow_tasks().
-    Return all tasks due tomorrow for the current user.
-    """
-    pass
-
+    try:
+        conn = connect_db()
+        cursor = conn.cursor()
+        cursor.execute("SELECT * FROM tasks WHERE due_date = CURDATE() + INTERVAL 1 DAY;")
+        tasks = cursor.fetchall()
+        cursor.close()
+        conn.close()
+        return render_template("index.html", tasks=tasks)
+    except Exception as e:
+        return f"Error loading tasks: {e}", 500
 
 # ---------------------
 # Run app
