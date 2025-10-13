@@ -1,10 +1,11 @@
 import os
-from datetime import datetime, timezone
-from typing import Any, Dict, Final, List, Optional
+from datetime import datetime
+from typing import Any, Dict, Final, Optional
 
 import pymysql
-from flask import Flask, render_template
+from flask import Flask, render_template, request
 from flask.typing import ResponseReturnValue
+from pymysql import cursors
 
 DEFAULT_PRIORITY: Final[int] = 0
 
@@ -85,7 +86,7 @@ def index() -> ResponseReturnValue:
 def add() -> ResponseReturnValue:
     """
     add() creates a new task record.
-    Fields: title, notes (optional), due_date (optional), priority (optional).
+    Fields: title: string, notes: string (optional), due_date: string (optional), priority: string (optional).
     Returns: the created task id.
     """
 
@@ -99,7 +100,6 @@ def add() -> ResponseReturnValue:
     if (
         request.method == "POST"
         and request.is_json
-        and request.headers.get("Accept") == "application/json"
     ):
         data = request.get_json()
         task["title"] = data.get("title")
