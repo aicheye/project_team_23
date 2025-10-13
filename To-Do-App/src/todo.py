@@ -65,7 +65,7 @@ def create_table() -> None:
 # ---------------------
 
 
-@app.route("/tasks")
+@app.route("/tasks", methods=["GET"])
 def index() -> ResponseReturnValue:
     try:
         conn = connect_db()
@@ -88,7 +88,7 @@ def add() -> ResponseReturnValue:
     pass
 
 
-@app.route("/tasks/update/<int:id>", methods=["GET", "POST"])
+@app.route("/tasks/update/<int:id>", methods=["POST"])
 def update(id: int) -> ResponseReturnValue:
     """
     TODO: Implement update(task_id, fields) function.
@@ -97,7 +97,7 @@ def update(id: int) -> ResponseReturnValue:
     pass
 
 
-@app.route("/tasks/delete/<int:id>")
+@app.route("/tasks/delete/<int:id>", methods=["POST"])
 def delete(id: int) -> ResponseReturnValue:
     """
     TODO: Implement delete(task_id) function.
@@ -106,7 +106,7 @@ def delete(id: int) -> ResponseReturnValue:
     pass
 
 
-@app.route("/tasks/next")
+@app.route("/tasks/next", methods=["GET"])
 def next() -> ResponseReturnValue:
     """
     TODO: Implement next_task().
@@ -115,7 +115,7 @@ def next() -> ResponseReturnValue:
     pass
 
 
-@app.route("/tasks/today")
+@app.route("/tasks/today", methods=["GET"])
 def today() -> ResponseReturnValue:
     """
     TODO: Implement today_tasks().
@@ -124,7 +124,7 @@ def today() -> ResponseReturnValue:
     pass
 
 
-@app.route("/tasks/tomorrow")
+@app.route("/tasks/tomorrow", methods=["GET"])
 def tomorrow() -> ResponseReturnValue:
     """
     TODO: Implement tomorrow_tasks().
