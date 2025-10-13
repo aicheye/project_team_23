@@ -1,8 +1,12 @@
 import os
-from flask import Flask, request, redirect, url_for, render_template
-import pymysql
 from datetime import datetime, timezone
-from typing import Dict, List, Optional, Any
+from typing import Any, Dict, Final, List, Optional
+
+import pymysql
+from flask import Flask, redirect, render_template, request, url_for
+from flask.typing import ResponseReturnValue
+
+DEFAULT_PRIORITY: Final[int] = 0
 
 app = Flask(__name__)
 
@@ -78,12 +82,68 @@ def index() -> str:
 
 
 @app.route("/tasks/add/", methods=["POST"])
-def add() -> Dict[str, Optional[Any]]:
+def add() -> ResponseReturnValue:
     """
-    add() creates a new task record. 
+    add() creates a new task record.
     Fields: title, notes (optional), due_date (optional), priority (optional). Returns the created task id or object.
     """
-    pass
+
+    task: Dict[str, Optional[Any]] = {
+        "title": None,
+        "notes": None,
+        "due_date": None,
+        "priority": None,
+    }
+
+    if (
+        request.method == "POST"
+        and request.is_json
+        and request.headers.get("Accept") == "application/json"
+    ):
+        data = request.get_json()
+        task["title"] = data.get("title")
+        task["notes"] = data.get("notes")
+        due_date_str = data.get("due_date")
+        if due_date_str:
+            try:
+                task["due_date"] = datetime.strptime(due_date_str, "%Y-%m-%d").date()
+            except ValueError:
+                return {"error": "Invalid date format. Use YYYY-MM-DD."}, 400
+        priority_str = data.get("priority")
+        if priority_str and priority_str.isdigit():
+            task["priority"] = int(priority_str)
+        else:
+            task["priority"] = DEFAULT_PRIORITY
+
+        if not task["title"]:
+            return {"error": "Title is required."}, 400
+
+        try:
+            conn = connect_db()
+            cursor = conn.cursor()
+            insert_sql = """
+            INSERT INTO tasks (userid, title, notes, due_date, priority)
+             VALUES (%s, %s, %s, %s, %s);
+            """
+            cursor.execute(
+                insert_sql,
+                (
+                    get_db_config()["user"],
+                    task["title"],
+                    task["notes"],
+                    task["due_date"],
+                    task["priority"],
+                ),
+            )
+            conn.commit()
+            task_id = cursor.lastrowid
+            cursor.close()
+            conn.close()
+            return {"task_id": task_id}, 200
+        except Exception as e:
+            return {"error": f"Error adding task: {e}"}, 500
+
+    return {"error": "Invalid request method."}, 405
 
 
 @app.route("/tasks/update/<int:id>", methods=["GET", "POST"])
