@@ -1,8 +1,10 @@
 import os
-from flask import Flask, request, redirect, url_for, render_template
-import pymysql
 from datetime import datetime, timezone
-from typing import Dict, List, Optional, Any
+from typing import Any, Dict, List, Optional
+
+import pymysql
+from flask import Flask, redirect, render_template, request, url_for
+from flask.typing import ResponseReturnValue
 
 app = Flask(__name__)
 
@@ -64,7 +66,7 @@ def create_table() -> None:
 
 
 @app.route("/tasks")
-def index() -> str:
+def index() -> ResponseReturnValue:
     try:
         conn = connect_db()
         cursor = conn.cursor()
@@ -74,20 +76,20 @@ def index() -> str:
         conn.close()
         return render_template("index.html", tasks=tasks)
     except Exception as e:
-        return f"Error loading tasks: {e}"
+        return f"Error loading tasks: {e}", 500
 
 
 @app.route("/tasks/add/", methods=["POST"])
-def add() -> Dict[str, Optional[Any]]:
+def add() -> ResponseReturnValue:
     """
-    add() creates a new task record. 
-    Fields: title, notes (optional), due_date (optional), priority (optional). Returns the created task id or object.
+    TODO: Implement add() function.
+    Creates a new task record with fields title, notes (optional), due_date (optional), priority (optional). Returns the created task id or object.
     """
     pass
 
 
 @app.route("/tasks/update/<int:id>", methods=["GET", "POST"])
-def update(id: int) -> bool:
+def update(id: int) -> ResponseReturnValue:
     """
     TODO: Implement update(task_id, fields) function.
     Update fields on an existing task (title, notes, due_date, status, if required). Return success/failure.
@@ -96,7 +98,7 @@ def update(id: int) -> bool:
 
 
 @app.route("/tasks/delete/<int:id>")
-def delete(id: int) -> bool:
+def delete(id: int) -> ResponseReturnValue:
     """
     TODO: Implement delete(task_id) function.
     Remove a task from the database. Return success/failure.
@@ -105,7 +107,7 @@ def delete(id: int) -> bool:
 
 
 @app.route("/tasks/next")
-def next() -> Optional[Dict[str, Any]]:
+def next() -> ResponseReturnValue:
     """
     TODO: Implement next_task().
     Return the next actionable task for the current user.
@@ -114,7 +116,7 @@ def next() -> Optional[Dict[str, Any]]:
 
 
 @app.route("/tasks/today")
-def today() -> List[Dict[str, Any]]:
+def today() -> ResponseReturnValue:
     """
     TODO: Implement today_tasks().
     Return all tasks due today for the current user.
@@ -123,7 +125,7 @@ def today() -> List[Dict[str, Any]]:
 
 
 @app.route("/tasks/tomorrow")
-def tomorrow() -> List[Dict[str, Any]]:
+def tomorrow() -> ResponseReturnValue:
     """
     TODO: Implement tomorrow_tasks().
     Return all tasks due tomorrow for the current user.
