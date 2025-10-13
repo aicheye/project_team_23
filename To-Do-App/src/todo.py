@@ -67,8 +67,8 @@ def create_table() -> None:
 # ---------------------
 
 
-@app.route("/tasks")
-def index() -> str:
+@app.route("/tasks", methods=["GET"])
+def index() -> ResponseReturnValue:
     try:
         conn = connect_db()
         cursor = conn.cursor()
@@ -78,14 +78,15 @@ def index() -> str:
         conn.close()
         return render_template("index.html", tasks=tasks)
     except Exception as e:
-        return f"Error loading tasks: {e}"
+        return f"Error loading tasks: {e}", 200
 
 
 @app.route("/tasks/add/", methods=["POST"])
 def add() -> ResponseReturnValue:
     """
     add() creates a new task record.
-    Fields: title, notes (optional), due_date (optional), priority (optional). Returns the created task id or object.
+    Fields: title, notes (optional), due_date (optional), priority (optional).
+    Returns: the created task id.
     """
 
     task: Dict[str, Optional[Any]] = {
