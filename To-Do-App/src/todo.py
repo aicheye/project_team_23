@@ -87,13 +87,13 @@ def add() -> ResponseReturnValue:
     pass
 
 
-@app.route("/tasks/<int:id>", methods=["PUT"])
+@app.route("/tasks/<int:id>", methods=["POST"])
 def update(id: int) -> ResponseReturnValue:
     """
-    TODO: Implement update(task_id, fields) function.
-    Update fields on an existing task (title, notes, due_date, status, if required). Return success/failure.
+    Update fields on an existing task (title, notes, due_date, status, priority).
+    Only updates fields that are provided in the request.
+    Returns success/failure message with appropriate status code.
     """
-    
     try:
         conn = connect_db()
         cursor = conn.cursor()
