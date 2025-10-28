@@ -2,7 +2,8 @@ import os
 from typing import Any, Dict
 
 import pymysql
-from flask import Flask, render_template, request
+from dotenv import load_dotenv
+from flask import Flask, render_template
 from flask.typing import ResponseReturnValue
 
 app = Flask(__name__)
@@ -15,6 +16,7 @@ app = Flask(__name__)
 
 
 def get_db_config() -> Dict[str, Any]:
+    load_dotenv()
     return {
         "host": os.environ.get("TODO_DB_HOST", "riku.shoshin.uwaterloo.ca"),
         "user": os.environ.get("TODO_DB_USER"),
@@ -58,6 +60,9 @@ def create_table() -> None:
     cursor.close()
     conn.close()
 
+def get_table_name() -> str:
+    """Get the table name based on the environment."""
+    return os.environ.get("TODO_TABLE_NAME", "tasks")
 
 # ---------------------
 # Routes (this is where we will implement our functions)
@@ -69,7 +74,7 @@ def index() -> ResponseReturnValue:
     try:
         conn = connect_db()
         cursor = conn.cursor()
-        cursor.execute("SELECT * FROM tasks ORDER BY id DESC;")
+        cursor.execute(f"SELECT * FROM {get_table_name()} ORDER BY id DESC;")
         tasks = cursor.fetchall()
         cursor.close()
         conn.close()
@@ -150,11 +155,32 @@ def update(id: int) -> ResponseReturnValue:
 
 @app.route("/tasks/delete/<int:id>", methods=["POST"])
 def delete(id: int) -> ResponseReturnValue:
-    """
-    TODO: Implement delete(task_id) function.
-    Remove a task from the database. Return success/failure.
-    """
-    pass
+    try:
+        conn = connect_db()
+        cursor = conn.cursor()
+
+        cursor.execute(f"SELECT userid FROM {get_table_name()} WHERE id = %s;", (id))
+
+        task = cursor.fetchone()
+
+        if (task is None):
+            return {"error": "Task not found"}, 404
+        
+        if (task['userid'] != get_db_config()["user"]):
+            return {"error": "Unauthorized"}, 403
+        
+        delete_sql = f"DELETE FROM {get_table_name()} WHERE id = %s and userid = %s;"
+        cursor.execute(delete_sql, (id, get_db_config()["user"]))
+
+        conn.commit()
+        cursor.close()
+        conn.close()
+
+        return {"message": "Task deleted successfully"}, 200
+
+    except Exception as e:
+        return {"error": f"Error deleting task: {e}"}, 500
+
 
 
 @app.route("/tasks/next", methods=["GET"])

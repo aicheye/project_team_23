@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 
 # To-Do-App Project Charter
 
@@ -152,3 +153,5 @@ Code standards:
 - Use ISO date strings (YYYY-MM-DD) for due_date to simplify parsing.
 - For the `next()` function, clearly document tie-breakers (priority > earliest due date > created_at).
 - Keep the web UI minimal; prioritize API-first design so tests can drive behavior.
+=======
+>>>>>>> 207789f159e20736610d259864e56478bbcfac84
