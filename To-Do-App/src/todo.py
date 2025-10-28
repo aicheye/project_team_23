@@ -87,7 +87,7 @@ def add() -> ResponseReturnValue:
     pass
 
 
-@app.route("/tasks/<int:id>", methods=["POST"])
+@app.route("/tasks/update/<int:id>", methods=["POST"])
 def update(id: int) -> ResponseReturnValue:
     """
     Update fields on an existing task (title, notes, due_date, status, priority).
@@ -148,7 +148,7 @@ def update(id: int) -> ResponseReturnValue:
         return {"error": str(e)}, 500
 
 
-@app.route("/tasks/<int:id>", methods=["DELETE"])
+@app.route("/tasks/delete/<int:id>", methods=["POST"])
 def delete(id: int) -> ResponseReturnValue:
     """
     TODO: Implement delete(task_id) function.

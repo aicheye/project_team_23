@@ -7,16 +7,108 @@
 {% endblock %}
 
 {% block body %}
-<h1>My Tasks</h1>
+<h1>Task Master</h1>
 
-<ul>
-    {% for t in tasks %}
-        <li>
-            <strong>{{ t.title }}</strong> — {{ t.status }} 
-            {% if t.due_date %}(due {{ t.due_date }}){% endif %}
+<!-- Quick actions -->
+<div style="margin-bottom: 1rem;">
+    <a class="btn" href="/tasks">All</a>
+    <a class="btn" href="/tasks/today">Today</a>
+    <a class="btn" href="/tasks/tomorrow">Tomorrow</a>
+    <a class="btn" href="/tasks/next">Next</a>
+</div>
+
+<!-- Add task form -->
+<section id="add-task" style="margin-bottom: 2rem;">
+    <h2>Add Task</h2>
+    <form action="/tasks" method="post">
+        <div>
+            <label for="title">Title</label>
+            <input id="title" maxlength="255" name="title" required/>
+        </div>
+        <div>
+            <label for="notes">Notes (Optional)</label>
+            <input id="notes" name="notes"/>
+        </div>
+        <div>
+            <label for="due_date">Due date (Optional)</label>
+            <input id="due_date" name="due_date" type="date"/>
+        </div>
+        <div>
+            <label for="priority">Priority (Optional)</label>
+            <input id="priority" min="0" name="priority" type="number" value="0"/>
+        </div>
+        <div>
+            <button type="submit">Add</button>
+        </div>
+    </form>
+</section>
+
+<!-- Tasks list -->
+<section id="tasks-list">
+    <h2>My Tasks</h2>
+    <ul>
+        {% for t in tasks %}
+        <li style="margin-bottom:0.5rem;">
+            <strong>{{ t.title }}</strong>
+            {% if t.due_date %}<small>— due {{ t.due_date }}</small>{% endif %}
+            <div>
+                <small>{{ t.status }} • priority: {{ t.priority }}</small>
+            </div>
+
+            <!-- Actions: Edit, Delete -->
+            <div style="margin-top:0.25rem;">
+                <a href="#" onclick="toggleEdit({{ t.id }}) return false;">Edit</a>
+
+                <form action="/tasks/delete/{{ t.id }}" method="post" onsubmit="return confirm('Delete this task?');"
+                      style="display:inline;">
+                    <button type="submit">Delete</button>
+                </form>
+            </div>
+
+            <!-- Edit form (hidden by default) -->
+            <div id="edit-form-{{ t.id }}"
+                 style="display:none; margin-top:0.5rem; padding:0.5rem; border:1px solid #eee;">
+                <form action="/tasks/update/{{ t.id }}" method="post">
+                    <div>
+                        <label for="title-{{ t.id }}">Title</label>
+                        <input id="title-{{ t.id }}" maxlength="255" name="title" required value="{{ t.title }}"/>
+                    </div>
+                    <div>
+                        <label for="notes-{{ t.id }}">Notes (Optional)</label>
+                        <input id="notes-{{ t.id }}" name="notes" value="{{ t.notes }}"/>
+                    </div>
+                    <div>
+                        <label for="due_date-{{ t.id }}">Due date (Optional)</label>
+                        <input id="due_date-{{ t.id }}" name="due_date" type="date" value="{{ t.due_date }}"/>
+                    </div>
+                    <div>
+                        <label for="priority-{{ t.id }}">Priority (Optional)</label>
+                        <input id="priority-{{ t.id }}" min="0" name="priority" type="number" value="{{ t.priority }}"/>
+                    </div>
+                    <div style="margin-top:0.5rem;">
+                        <button type="submit">Save</button>
+                        <button onclick="toggleEdit({{ t.id }})" type="button">Cancel</button>
+                    </div>
+                </form>
+            </div>
         </li>
-    {% else %}
+        {% else %}
         <li>No tasks yet.</li>
-    {% endfor %}
-</ul>
+        {% endfor %}
+    </ul>
+</section>
+
+<!-- Script to toggle edit forms -->
+<script>
+    function toggleEdit(id) {
+        var el = document.getElementById('edit-form-' + id);
+        if (!el) return;
+        if (el.style.display === 'none' || el.style.display === '') {
+            el.style.display = 'block';
+        } else {
+            el.style.display = 'none';
+        }
+    }
+</script>
+
 {% endblock %}
