@@ -2,7 +2,7 @@ import os
 from typing import Any, Dict
 
 import pymysql
-from flask import Flask, render_template
+from flask import Flask, render_template, request
 from flask.typing import ResponseReturnValue
 
 app = Flask(__name__)
@@ -93,7 +93,59 @@ def update(id: int) -> ResponseReturnValue:
     TODO: Implement update(task_id, fields) function.
     Update fields on an existing task (title, notes, due_date, status, if required). Return success/failure.
     """
-    pass
+    
+    try:
+        conn = connect_db()
+        cursor = conn.cursor()
+
+        # Get current user
+        cursor.execute("SELECT USER()")
+        userid_row = cursor.fetchone()
+        userid = userid_row["USER()"] if userid_row else None
+
+        if not userid:
+            raise RuntimeError("Could not determine current DB user.")
+
+        # Get request data
+        data = request.get_json()
+        if not data:
+            return {"error": "No update data provided"}, 400
+
+        # Build update query dynamically
+        update_parts = []
+        params = []
+        valid_fields = ['title', 'notes', 'due_date', 'status', 'priority']
+
+        for field in valid_fields:
+            if field in data:
+                update_parts.append(f"{field} = %s")
+                params.append(data[field])
+
+        if not update_parts:
+            return {"error": "No valid fields to update"}, 400
+
+        # Add task ID and userid to params for WHERE clause
+        params.extend([id, userid])
+
+        query = f"""
+            UPDATE tasks 
+            SET {", ".join(update_parts)}
+            WHERE id = %s AND userid = %s
+        """
+
+        cursor.execute(query, params)
+        conn.commit()
+
+        if cursor.rowcount == 0:
+            return {"error": "Task not found or not authorized"}, 404
+
+        cursor.close()
+        conn.close()
+
+        return {"message": f"Task {id} updated successfully"}, 200
+
+    except Exception as e:
+        return {"error": str(e)}, 500
 
 
 @app.route("/tasks/<int:id>", methods=["DELETE"])
