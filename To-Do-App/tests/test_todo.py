@@ -1,7 +1,8 @@
 import os
+
 import pytest
-from src.todo import app, connect_db
 from dotenv import load_dotenv
+from src.todo import app, connect_db
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -47,9 +48,9 @@ def db():
 def task(db):
     """Create a sample task for testing."""
     cursor = db.cursor()
-    cursor.execute("""
+    cursor.execute(f"""
         INSERT INTO test_tasks (userid, title, notes)
-        VALUES ('test_user', 'Test Task', 'Test Notes')
+        VALUES ('{os.environ["TODO_DB_USER"]}', 'Test Task', 'Test Notes')
     """)
     task_id = cursor.lastrowid
     db.commit()
@@ -77,9 +78,27 @@ def test_successful_delete(client, db, task):
     assert cursor.fetchone() is None
     cursor.close()
 
-def test_delete_nonexistent_task(client, db):
+def test_delete_nonexistent_task(client):
     """Test deletion of a non-existent task"""
     response = client.post('/tasks/delete/999')
     
     assert response.status_code == 404
     assert response.json == {"error": "Task not found"}
+
+def test_delete_no_authorization(client, db):
+    """Test deletion without proper authorization"""
+    cursor = db.cursor()
+    cursor.execute("""
+        INSERT INTO test_tasks (userid, title, notes)
+        VALUES ('INVALID_USER', 'Test Task', 'Test Notes')
+    """)
+    task_id = cursor.lastrowid
+    cursor.execute(f"SELECT * FROM test_tasks WHERE id = {task_id}")
+    print(cursor.fetchone())
+    db.commit()
+    cursor.close()
+    
+    response = client.post(f"/tasks/delete/{task_id}")
+
+    assert response.status_code == 403
+    assert response.json == {"error": "Unauthorized"}

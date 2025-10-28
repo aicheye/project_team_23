@@ -1,9 +1,10 @@
 import os
 from typing import Any, Dict
+
 import pymysql
+from dotenv import load_dotenv
 from flask import Flask, render_template
 from flask.typing import ResponseReturnValue
-from dotenv import load_dotenv
 
 app = Flask(__name__)
 
@@ -106,16 +107,23 @@ def delete(id: int) -> ResponseReturnValue:
         conn = connect_db()
         cursor = conn.cursor()
 
-        delete_sql = f"DELETE FROM {get_table_name()} WHERE id = %s"
-        rows = cursor.execute(delete_sql, (id,))
+        cursor.execute(f"SELECT userid FROM {get_table_name()} WHERE id = %s;", (id))
+
+        task = cursor.fetchone()
+
+        if (task is None):
+            return {"error": "Task not found"}, 404
         
+        if (task['userid'] != get_db_config()["user"]):
+            return {"error": "Unauthorized"}, 403
+        
+        delete_sql = f"DELETE FROM {get_table_name()} WHERE id = %s and userid = %s;"
+        cursor.execute(delete_sql, (id, get_db_config()["user"]))
+
         conn.commit()
         cursor.close()
         conn.close()
 
-        if rows == 0:
-            return {"error": "Task not found"}, 404
-        
         return {"message": "Task deleted successfully"}, 200
 
     except Exception as e:
