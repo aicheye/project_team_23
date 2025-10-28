@@ -1,6 +1,8 @@
 import os
+
 import pytest
 from src.todo import app, connect_db
+
 
 @pytest.fixture(scope="session", autouse=True)
 def setup_test_table():
@@ -63,7 +65,7 @@ def client():
 
 def test_successful_delete(client, db, task):
     """Test successful deletion of a task"""
-    response = client.delete(f'/tasks/{task}')
+    response = client.post(f'/tasks/delete/{task}')
     
     assert response.status_code == 200
     assert response.json == {"message": "Task deleted successfully"}
@@ -76,7 +78,7 @@ def test_successful_delete(client, db, task):
 
 def test_delete_nonexistent_task(client, db):
     """Test deletion of a non-existent task"""
-    response = client.delete('/tasks/999')
+    response = client.post('/tasks/delete/999')
     
     assert response.status_code == 404
     assert response.json == {"error": "Task not found"}
