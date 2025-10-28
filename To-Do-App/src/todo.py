@@ -96,10 +96,10 @@ def add() -> ResponseReturnValue:
     }
 
     if (
-        request.method == "POST"
-        and request.is_json
+            request.method == "POST" and
+            request.content_type == "application/x-www-form-urlencoded"
     ):
-        data = request.get_json()
+        data = request.form.to_dict()
         task["title"] = data.get("title")
         task["notes"] = data.get("notes")
         due_date_str = data.get("due_date")
@@ -143,7 +143,7 @@ def add() -> ResponseReturnValue:
     return {"error": "Invalid request method."}, 405
 
 
-@app.route("/tasks/update/<int:id>", methods=["POST"])
+@app.route("/tasks/<int:id>", methods=["PUT"])
 def update(id: int) -> ResponseReturnValue:
     """
     TODO: Implement update(task_id, fields) function.
@@ -152,7 +152,7 @@ def update(id: int) -> ResponseReturnValue:
     pass
 
 
-@app.route("/tasks/delete/<int:id>", methods=["POST"])
+@app.route("/tasks/<int:id>", methods=["DELETE"])
 def delete(id: int) -> ResponseReturnValue:
     """
     TODO: Implement delete(task_id) function.
