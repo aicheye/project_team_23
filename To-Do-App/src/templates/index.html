@@ -57,7 +57,7 @@
 
             <!-- Actions: Edit, Delete -->
             <div style="margin-top:0.25rem;">
-                <a href="#" onclick="toggleEdit({{ t.id }}) return false;">Edit</a>
+                <a href="#" onclick="toggleEdit({{ t.id }})">Edit</a>
 
                 <form action="/tasks/delete/{{ t.id }}" method="post" onsubmit="return confirm('Delete this task?');"
                       style="display:inline;">
