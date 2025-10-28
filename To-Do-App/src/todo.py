@@ -90,7 +90,7 @@ def add() -> ResponseReturnValue:
     pass
 
 
-@app.route("/tasks/<int:id>", methods=["PUT"])
+@app.route("/tasks/update/<int:id>", methods=["POST"])
 def update(id: int) -> ResponseReturnValue:
     """
     TODO: Implement update(task_id, fields) function.
@@ -99,7 +99,7 @@ def update(id: int) -> ResponseReturnValue:
     pass
 
 
-@app.route("/tasks/<int:id>", methods=["DELETE"])
+@app.route("/tasks/delete/<int:id>", methods=["POST"])
 def delete(id: int) -> ResponseReturnValue:
     try:
         conn = connect_db()

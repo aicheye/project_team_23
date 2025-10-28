@@ -97,8 +97,8 @@ Notes:
 - Endpoints (examples):
 	- GET /tasks - list tasks for current userid
 	- POST /tasks - add a task
-	- PUT /tasks/<id> - update a task
-	- DELETE /tasks/<id> - delete a task
+    - POST /tasks/update/<id> - update a task
+    - POST /tasks/delete/<id> - delete a task
 	- GET /tasks/next - get next task
 	- GET /tasks/today - tasks due today
 	- GET /tasks/tomorrow - tasks due tomorrow
