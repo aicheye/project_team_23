@@ -83,7 +83,7 @@ def index() -> ResponseReturnValue:
 @app.route("/tasks", methods=["POST"])
 def add() -> ResponseReturnValue:
     """
-    add() creates a new task record.
+    add() creates a new task record in the database.
     Fields: title: string, notes: string (optional), due_date: string (optional), priority: string (optional).
     Returns: the created task id.
     """
