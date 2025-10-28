@@ -58,6 +58,9 @@ def create_table() -> None:
     cursor.close()
     conn.close()
 
+def get_table_name() -> str:
+    """Get the table name based on the environment."""
+    return os.environ.get("TODO_TABLE_NAME", "tasks")
 
 # ---------------------
 # Routes (this is where we will implement our functions)
@@ -69,7 +72,7 @@ def index() -> ResponseReturnValue:
     try:
         conn = connect_db()
         cursor = conn.cursor()
-        cursor.execute("SELECT * FROM tasks ORDER BY id DESC;")
+        cursor.execute(f"SELECT * FROM {get_table_name()} ORDER BY id DESC;")
         tasks = cursor.fetchall()
         cursor.close()
         conn.close()
