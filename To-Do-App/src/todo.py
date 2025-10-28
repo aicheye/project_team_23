@@ -58,6 +58,9 @@ def create_table() -> None:
     cursor.close()
     conn.close()
 
+def get_table_name() -> str:
+    """Get the table name based on the environment."""
+    return os.environ.get("TODO_TABLE_NAME", "tasks")
 
 # ---------------------
 # Routes (this is where we will implement our functions)
@@ -69,7 +72,7 @@ def index() -> ResponseReturnValue:
     try:
         conn = connect_db()
         cursor = conn.cursor()
-        cursor.execute("SELECT * FROM tasks ORDER BY id DESC;")
+        cursor.execute(f"SELECT * FROM {get_table_name()} ORDER BY id DESC;")
         tasks = cursor.fetchall()
         cursor.close()
         conn.close()
@@ -87,7 +90,7 @@ def add() -> ResponseReturnValue:
     pass
 
 
-@app.route("/tasks/<int:id>", methods=["POST"])
+@app.route("/tasks/update/<int:id>", methods=["POST"])
 def update(id: int) -> ResponseReturnValue:
     """
     Update fields on an existing task (title, notes, due_date, status, priority).
@@ -148,7 +151,7 @@ def update(id: int) -> ResponseReturnValue:
         return {"error": str(e)}, 500
 
 
-@app.route("/tasks/<int:id>", methods=["DELETE"])
+@app.route("/tasks/delete/<int:id>", methods=["POST"])
 def delete(id: int) -> ResponseReturnValue:
     """
     TODO: Implement delete(task_id) function.
