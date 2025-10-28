@@ -143,7 +143,7 @@ def add() -> ResponseReturnValue:
     return {"error": "Invalid request method."}, 405
 
 
-@app.route("/tasks/<int:id>", methods=["PUT"])
+@app.route("/tasks/update/<int:id>", methods=["POST"])
 def update(id: int) -> ResponseReturnValue:
     """
     TODO: Implement update(task_id, fields) function.
@@ -152,7 +152,7 @@ def update(id: int) -> ResponseReturnValue:
     pass
 
 
-@app.route("/tasks/<int:id>", methods=["DELETE"])
+@app.route("/tasks/delete/<int:id>", methods=["POST"])
 def delete(id: int) -> ResponseReturnValue:
     """
     TODO: Implement delete(task_id) function.
