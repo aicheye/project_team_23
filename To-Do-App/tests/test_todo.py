@@ -1,13 +1,14 @@
 import os
-
 import pytest
 from src.todo import app, connect_db
+from dotenv import load_dotenv
 
 
 @pytest.fixture(scope="session", autouse=True)
 def setup_test_table():
     """Create and setup test table before all tests."""
     os.environ["TODO_TABLE_NAME"] = "test_tasks"  # Use test table during tests
+    load_dotenv()
     conn = connect_db()
     cursor = conn.cursor()
     

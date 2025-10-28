@@ -1,9 +1,9 @@
 import os
 from typing import Any, Dict
-
 import pymysql
 from flask import Flask, render_template
 from flask.typing import ResponseReturnValue
+from dotenv import load_dotenv
 
 app = Flask(__name__)
 
@@ -15,6 +15,7 @@ app = Flask(__name__)
 
 
 def get_db_config() -> Dict[str, Any]:
+    load_dotenv()
     return {
         "host": os.environ.get("TODO_DB_HOST", "riku.shoshin.uwaterloo.ca"),
         "user": os.environ.get("TODO_DB_USER"),
