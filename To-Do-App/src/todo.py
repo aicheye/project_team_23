@@ -98,11 +98,25 @@ def update(id: int) -> ResponseReturnValue:
 
 @app.route("/tasks/<int:id>", methods=["DELETE"])
 def delete(id: int) -> ResponseReturnValue:
-    """
-    TODO: Implement delete(task_id) function.
-    Remove a task from the database. Return success/failure.
-    """
-    pass
+    try:
+        conn = connect_db()
+        cursor = conn.cursor()
+
+        delete_sql = "DELETE FROM tasks WHERE id = %s"
+        rows = cursor.execute(delete_sql, (id,))
+        
+        conn.commit()
+        cursor.close()
+        conn.close()
+
+        if rows == 0:
+            return {"error": "Task not found"}, 404
+        
+        return {"message": "Task deleted successfully"}, 200
+
+    except Exception as e:
+        return {"error": f"Error deleting task: {e}"}, 500
+
 
 
 @app.route("/tasks/next", methods=["GET"])
