@@ -1,7 +1,9 @@
 import os
+from datetime import datetime
 from typing import Any, Dict
 
 import pymysql
+from dotenv import load_dotenv
 from flask import Flask, render_template, request
 from flask.typing import ResponseReturnValue
 
@@ -15,6 +17,7 @@ app = Flask(__name__)
 
 
 def get_db_config() -> Dict[str, Any]:
+    load_dotenv()
     return {
         "host": os.environ.get("TODO_DB_HOST", "riku.shoshin.uwaterloo.ca"),
         "user": os.environ.get("TODO_DB_USER"),
@@ -101,46 +104,69 @@ def update(id: int) -> ResponseReturnValue:
         conn = connect_db()
         cursor = conn.cursor()
 
-        # Get current user
-        cursor.execute("SELECT USER()")
-        userid_row = cursor.fetchone()
-        userid = userid_row["USER()"] if userid_row else None
-
-        if not userid:
-            raise RuntimeError("Could not determine current DB user.")
-
         # Get request data
-        data = request.get_json()
+        data = None
+        if (request.is_json):
+            data = request.get_json()
+        elif (request.content_type == 'application/x-www-form-urlencoded'):
+            data = request.form.to_dict()
         if not data:
             return {"error": "No update data provided"}, 400
+        
+        # Verify task exists and belongs to user
+        cursor.execute(f"SELECT userid FROM {get_table_name()} WHERE id = %s;", id)
+        task = cursor.fetchone()
+        if task is None:
+            cursor.close()
+            conn.close()
+            return {"error": "Task not found"}, 404
+
+        # cursor.fetchone() may return a dict (DictCursor) or a tuple/row.
+        if isinstance(task, dict):
+            task_userid = task.get("userid")
+        else:
+            # assume first column is userid when not using DictCursor
+            task_userid = task[0] if len(task) > 0 else None
+
+        if task_userid != get_db_config()["user"]:
+            cursor.close()
+            conn.close()
+            return {"error": "Unauthorized"}, 403
 
         # Build update query dynamically
         update_parts = []
-        params = []
-        valid_fields = ['title', 'notes', 'due_date', 'status', 'priority']
+        string_fields = ['title', 'notes', 'status']
 
-        for field in valid_fields:
+        for field in string_fields:
             if field in data:
-                update_parts.append(f"{field} = %s")
-                params.append(data[field])
-
+                update_parts.append(f"{field} = '{data[field]}'")
+        
+        if 'priority' in data:
+            try:
+                priority = int(data['priority'])
+                update_parts.append(f"priority = {priority}")
+            except ValueError:
+                return {"error": "Priority must be an integer"}, 400
+        
+        if 'due_date' in data:
+            try:
+                update_parts.append(f"due_date = '{datetime.strptime(data['due_date'], '%Y-%m-%d').date()}'")
+            except ValueError:
+                return {"error": "Invalid date format. Use YYYY-MM-DD."}, 400
+        
         if not update_parts:
             return {"error": "No valid fields to update"}, 400
+        
+        print ("Update parts:", update_parts)
 
-        # Add task ID and userid to params for WHERE clause
-        params.extend([id, userid])
+        query = f"""UPDATE {get_table_name()}
+SET {", ".join(update_parts)} 
+WHERE id = {id} AND userid = '{get_db_config()["user"]}';"""
+        
+        print(query)
 
-        query = f"""
-            UPDATE tasks 
-            SET {", ".join(update_parts)}
-            WHERE id = %s AND userid = %s
-        """
-
-        cursor.execute(query, params)
+        cursor.execute(query)
         conn.commit()
-
-        if cursor.rowcount == 0:
-            return {"error": "Task not found or not authorized"}, 404
 
         cursor.close()
         conn.close()
@@ -153,11 +179,36 @@ def update(id: int) -> ResponseReturnValue:
 
 @app.route("/tasks/delete/<int:id>", methods=["POST"])
 def delete(id: int) -> ResponseReturnValue:
-    """
-    TODO: Implement delete(task_id) function.
-    Remove a task from the database. Return success/failure.
-    """
-    pass
+    try:
+        conn = connect_db()
+        cursor = conn.cursor()
+
+        cursor.execute(f"SELECT userid FROM {get_table_name()} WHERE id = %s;", (id,))
+
+        task = cursor.fetchone()
+
+        if task is None:
+            cursor.close()
+            conn.close()
+            return {"error": "Task not found"}, 404
+        if task.get("userid") != get_db_config()["user"]:
+            cursor.close()
+            conn.close()
+            return {"error": "Unauthorized"}, 403
+
+        delete_sql = f"DELETE FROM {get_table_name()} WHERE id = {id} and userid = '{get_db_config()['user']}';"
+
+        cursor.execute(delete_sql)
+        conn.commit()
+
+        cursor.close()
+        conn.close()
+
+        return {"message": "Task deleted successfully"}, 200
+
+    except Exception as e:
+        return {"error": f"Error deleting task: {e}"}, 500
+
 
 
 @app.route("/tasks/next", methods=["GET"])
