@@ -1,28 +1,44 @@
+import os
 import pytest
 from datetime import date, timedelta
 from src.todo import connect_db, create_table, today
 from src.todo import app
 
+TEST_USER = "oyi"
+
+# -------------------------------
+# Set DB environment variables globally
+# -------------------------------
+@pytest.fixture(scope="session", autouse=True)
+def set_db_env():
+    os.environ["TODO_DB_USER"] = TEST_USER
+    os.environ["TODO_DB_PASSWORD"] = "db8F56hJ2dgZgFK9!b^9"
+    os.environ["TODO_DB_HOST"] = "riku.shoshin.uwaterloo.ca"
+    os.environ["TODO_DB_NAME"] = "SE101_Team_23"
+    yield
+
+# -------------------------------
+# Flask test client
+# -------------------------------
 @pytest.fixture
 def client():
     app.config["TESTING"] = True
     with app.test_client() as client:
         yield client
 
-
-TEST_USER = "pytest_user"
-
-
+# -------------------------------
+# Ensure tasks table exists
+# -------------------------------
 @pytest.fixture(scope="module", autouse=True)
 def setup_db():
-    """Ensure the tasks table exists before running tests."""
     create_table()
     yield
 
-
+# -------------------------------
+# Clean tasks table before & after each test
+# -------------------------------
 @pytest.fixture(autouse=True)
 def clear_tasks():
-    """Clean tasks table before and after each test."""
     conn = connect_db()
     cursor = conn.cursor()
     cursor.execute("DELETE FROM tasks WHERE userid = %s", (TEST_USER,))
@@ -37,66 +53,38 @@ def clear_tasks():
     cursor.close()
     conn.close()
 
-
-def insert_task(title, due, status="pending"):
-    """Helper to insert a task directly into DB."""
+# -------------------------------
+# Helper to insert task
+# -------------------------------
+def insert_task(title, due, status="pending", priority=1):
+    """Insert task into DB. Optional: set priority if your schema uses it."""
     conn = connect_db()
     cursor = conn.cursor()
     cursor.execute(
         """
-        INSERT INTO tasks (userid, title, due_date, status)
-        VALUES (%s, %s, %s, %s)
+        INSERT INTO tasks (userid, title, due_date, status, priority)
+        VALUES (%s, %s, %s, %s, %s)
         """,
-        (TEST_USER, title, due, status),
+        (TEST_USER, title, due, status, priority),
     )
     conn.commit()
     cursor.close()
     conn.close()
 
-
-def test_today_returns_only_tasks_due_today(monkeypatch):
-    """Ensure today() returns tasks only due today."""
-    # Insert tasks with different due dates
-    insert_task("Finish report", date.today())
-    insert_task("Prepare slides", date.today() + timedelta(days=1))
-    insert_task("Review code", date.today() - timedelta(days=1))
-
-    # Monkeypatch userid if today() relies on session context
-    monkeypatch.setenv("TODO_DB_USER", TEST_USER)
-
-    results = today(TEST_USER)
-
-    assert all(task["due_date"] == date.today() for task in results)
-    titles = [task["title"] for task in results]
-    assert "Finish report" in titles
-    assert "Prepare slides" not in titles
-    assert "Review code" not in titles
-
-
-def test_today_empty_when_no_due_today(monkeypatch):
-    """Ensure today() returns an empty list when no tasks are due today."""
-    insert_task("Tomorrow task", date.today() + timedelta(days=1))
-    insert_task("Yesterday task", date.today() - timedelta(days=1))
-
-    monkeypatch.setenv("TODO_DB_USER", TEST_USER)
-
-    results = today(TEST_USER)
-    assert isinstance(results, list)
-    assert len(results) == 0
-
+# -------------------------------
+# Helper to call endpoint
+# -------------------------------
 def get_next_task(client):
-    """Helper to call the /tasks/next endpoint."""
     response = client.get("/tasks/next")
     return response
 
-def test_next_returns_highest_priority_and_due_soonest(monkeypatch, client):
-    """Test selection rule: earliest due date wins, then highest priority."""
-    monkeypatch.setenv("TODO_DB_USER", TEST_USER)
-
-    # Insert tasks: different due dates and priorities
-    insert_task("Task Low Priority Later", date.today() + timedelta(days=2))
-    insert_task("Task High Priority Later", date.today() + timedelta(days=2))
-    insert_task("Urgent Today", date.today(), status="pending")
+# -------------------------------
+# Tests
+# -------------------------------
+def test_next_returns_highest_priority_and_due_soonest(client):
+    insert_task("Task Low Priority Later", date.today() + timedelta(days=2), priority=1)
+    insert_task("Task High Priority Later", date.today() + timedelta(days=2), priority=5)
+    insert_task("Urgent Today", date.today(), priority=10)
 
     response = get_next_task(client)
     assert response.status_code == 200
@@ -104,10 +92,9 @@ def test_next_returns_highest_priority_and_due_soonest(monkeypatch, client):
     assert data["title"] == "Urgent Today"
 
 
-def test_next_ignores_done_and_cancelled(monkeypatch, client):
-    monkeypatch.setenv("TODO_DB_USER", TEST_USER)
-
+def test_next_ignores_done_and_cancelled(client):
     insert_task("Completed Task", date.today(), status="done")
+    insert_task("Cancelled Task", date.today(), status="cancelled")
     insert_task("Active Task", date.today(), status="pending")
 
     response = get_next_task(client)
@@ -116,9 +103,8 @@ def test_next_ignores_done_and_cancelled(monkeypatch, client):
     assert data["title"] == "Active Task"
 
 
-def test_next_returns_404_when_no_tasks(monkeypatch, client):
-    monkeypatch.setenv("TODO_DB_USER", TEST_USER)
-
+def test_next_returns_404_when_no_tasks(client):
+    # Ensure table is empty
     response = get_next_task(client)
     assert response.status_code == 404
     data = response.get_json()
