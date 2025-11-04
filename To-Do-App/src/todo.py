@@ -7,6 +7,7 @@ from dotenv import load_dotenv
 from flask import Flask, render_template, request
 from flask.typing import ResponseReturnValue
 from pymysql import cursors
+from datetime import date
 
 app = Flask(__name__)
 
@@ -284,7 +285,29 @@ def today() -> ResponseReturnValue:
     TODO: Implement today_tasks().
     Return all tasks due today for the current user.
     """
-    pass
+    try:
+        conn = connect_db()
+        cursor = conn.cursor()
+
+        # Identify the current user (simplified assumption)
+        current_user = os.environ.get("TODO_DB_USER")
+        today_date = date.today()
+
+        # Query tasks due today for that user
+        query = """
+            SELECT * FROM tasks
+            WHERE userid = %s AND due_date = %s
+            ORDER BY priority DESC, id ASC;
+        """
+        cursor.execute(query, (current_user, today_date))
+        tasks = cursor.fetchall()
+
+        cursor.close()
+        conn.close()
+
+        return render_template("today.html", tasks=tasks)
+    except Exception as e:
+        return f"Error loading today's tasks: {e}", 500
 
 
 @app.route("/tasks/tomorrow", methods=["GET"])
