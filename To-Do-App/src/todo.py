@@ -1,13 +1,12 @@
 import os
-from datetime import datetime
+from datetime import datetime, date
 from typing import Any, Dict, Optional
 
 import pymysql
 from dotenv import load_dotenv
-from flask import Flask, render_template, request
+from flask import Flask, render_template, request, jsonify
 from flask.typing import ResponseReturnValue
 from pymysql import cursors
-from datetime import date
 
 app = Flask(__name__)
 
@@ -271,16 +270,66 @@ def delete(id: int) -> ResponseReturnValue:
 
 
 @app.route("/tasks/next", methods=["GET"])
-def next() -> ResponseReturnValue:
+def next_task():
     """
-    TODO: Implement next_task().
-    Return the next actionable task for the current user.
+    Return the next actionable task for the current user:
+    - Highest priority incomplete task with nearest due date.
+    - If no due date, use created_at timestamp.
     """
-    pass
+    try:
+        conn = connect_db()
+        cursor = conn.cursor()
 
+        # Get current user for tests (or from MySQL USER())
+        userid = os.environ.get("TODO_DB_USER")
+        if not userid:
+            cursor.execute("SELECT USER()")
+            userid_row = cursor.fetchone()
+            userid = userid_row["USER()"] if userid_row else None
 
-@app.route("/tasks/today", methods=["GET"])
-def today() -> ResponseReturnValue:
+        if not userid:
+            raise RuntimeError("Could not determine current DB user.")
+
+        # Use table name from environment (test vs production)
+        table_name = os.environ.get("TODO_TABLE_NAME", "tasks")
+        print("DEBUG: Using table =", table_name)
+        print("DEBUG: Using userid =", userid)
+
+        # Correct SQL, no trailing comma in ORDER BY
+        query = f"""
+        SELECT * FROM {table_name}
+        WHERE userid = %s
+          AND (status IS NULL OR status NOT IN ('done', 'cancelled'))
+        ORDER BY
+            priority ASC,
+            CASE WHEN due_date IS NULL THEN 1 ELSE 0 END,
+            due_date ASC,
+            created_at ASC
+        LIMIT 1;
+        """
+
+        cursor.execute(query, (userid,))
+        task = cursor.fetchone()
+        cursor.close()
+        conn.close()
+
+        if not task:
+            return jsonify({"message": "No actionable tasks found."}), 404
+
+        # Format dates for JSON responses
+        if task.get("due_date") and isinstance(task["due_date"], (datetime, date)):
+            task["due_date"] = task["due_date"].strftime("%Y-%m-%d")
+        if task.get("created_at") and isinstance(task["created_at"], (datetime, date)):
+            task["created_at"] = task["created_at"].strftime("%Y-%m-%d %H:%M:%S")
+
+        return jsonify(task), 200
+
+    except Exception as e:
+        print("DEBUG /tasks/next error:", e)
+        return jsonify({"Error": str(e)}), 500
+
+@app.route('/tasks/today')
+def today():
     """
     TODO: Implement today_tasks().
     Return all tasks due today for the current user.

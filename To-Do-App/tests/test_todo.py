@@ -249,6 +249,115 @@ def test_update_nonexistent_task(client):
     assert response.status_code == 404
     assert response.json == {"error": "Task not found"}
 
+def test_next_with_due_dates(client, db):
+    """Return the highest priority task with the earliest due date."""
+    cursor = db.cursor()
+    cursor.execute("""
+        INSERT INTO test_tasks (userid, title, status, due_date, priority)
+        VALUES
+            (%s, 'Low Priority Later', 'pending', '2025-01-10', 3),
+            (%s, 'High Priority Earlier', 'pending', '2024-12-31', 1),
+            (%s, 'Medium Priority Middle', 'pending', '2025-01-05', 2)
+    """, (os.environ["TODO_DB_USER"],)*3)
+    db.commit()
+    cursor.close()
+
+    response = client.get("/tasks/next")
+
+    assert response.status_code == 200
+    data = response.json
+    assert data["title"] == "High Priority Earlier"
+    assert data["priority"] == 1
+    assert str(data["due_date"]) == "2024-12-31"
+
+
+def test_next_with_null_due_dates(client, db):
+    """Return the earliest created task if no due dates exist."""
+    cursor = db.cursor()
+    cursor.execute("""
+        INSERT INTO test_tasks (userid, title, status, priority, created_at)
+        VALUES
+            (%s, 'First Created', 'pending', 1, '2024-01-01 00:00:00'),
+            (%s, 'Second Created', 'pending', 1, '2024-02-01 00:00:00')
+    """, (os.environ["TODO_DB_USER"],)*2)
+    db.commit()
+    cursor.close()
+
+    response = client.get("/tasks/next")
+
+    assert response.status_code == 200
+    data = response.json
+    assert data["title"] == "First Created"
+    assert data["priority"] == 1
+
+
+def test_next_excludes_completed_and_cancelled(client, db):
+    """Ignore 'done' and 'cancelled' tasks when selecting next task."""
+    cursor = db.cursor()
+    cursor.execute("""
+        INSERT INTO test_tasks (userid, title, status, priority, due_date)
+        VALUES
+            (%s, 'Completed Task', 'done', 1, '2024-12-01'),
+            (%s, 'Cancelled Task', 'cancelled', 1, '2024-12-01'),
+            (%s, 'Pending Task', 'pending', 1, '2024-12-01')
+    """, (os.environ["TODO_DB_USER"],)*3)
+    db.commit()
+    cursor.close()
+
+    response = client.get("/tasks/next")
+
+    assert response.status_code == 200
+    data = response.json
+    assert data["title"] == "Pending Task"
+    assert data["status"] == "pending"
+
+
+def test_next_no_actionable_tasks(client, db):
+    """Return 404 when no pending or incomplete tasks exist."""
+    cursor = db.cursor()
+    cursor.execute("""
+        INSERT INTO test_tasks (userid, title, status)
+        VALUES
+            (%s, 'Done Task', 'done'),
+            (%s, 'Cancelled Task', 'cancelled')
+    """, (os.environ["TODO_DB_USER"],)*2)
+    db.commit()
+    cursor.close()
+
+    response = client.get("/tasks/next")
+
+    assert response.status_code == 404
+    assert response.json == {"message": "No actionable tasks found."}
+
+
+def test_next_unauthorized_user(client, db):
+    """Return 404 for tasks belonging to other users."""
+    cursor = db.cursor()
+    cursor.execute("""
+        INSERT INTO test_tasks (userid, title, status)
+        VALUES
+            ('INVALID_USER', 'Their Task', 'pending')
+    """)
+    db.commit()
+    cursor.close()
+
+    response = client.get("/tasks/next")
+
+    assert response.status_code == 404
+    assert response.json == {"message": "No actionable tasks found."}
+
+
+def test_next_handles_db_error(monkeypatch, client):
+    """Simulate database connection failure and return 500."""
+    def mock_connect_db():
+        raise RuntimeError("Simulated DB failure")
+    
+    monkeypatch.setattr("src.todo.connect_db", mock_connect_db)
+    
+    response = client.get("/tasks/next")
+
+    assert response.status_code == 500
+    assert "Simulated DB failure" in response.json["Error"]
 
 @pytest.fixture
 def setup_tomorrow_task():
