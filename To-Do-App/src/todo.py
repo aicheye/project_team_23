@@ -7,7 +7,6 @@ from dotenv import load_dotenv
 from flask import Flask, render_template, request, jsonify
 from flask.typing import ResponseReturnValue
 from pymysql import cursors
-from datetime import date
 
 app = Flask(__name__)
 
