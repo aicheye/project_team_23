@@ -4,6 +4,7 @@ from typing import Any, Dict
 import pymysql
 from flask import Flask, render_template
 from flask.typing import ResponseReturnValue
+from pymysql import cursors
 from datetime import date
 
 app = Flask(__name__)
