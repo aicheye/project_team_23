@@ -1,111 +1,302 @@
 import os
+
 import pytest
-from datetime import date, timedelta
-from src.todo import connect_db, create_table, today
-from src.todo import app
+from dotenv import load_dotenv
+from src.todo import app, connect_db
 
-TEST_USER = "oyi"
 
-# -------------------------------
-# Set DB environment variables globally
-# -------------------------------
 @pytest.fixture(scope="session", autouse=True)
-def set_db_env():
-    os.environ["TODO_DB_USER"] = TEST_USER
-    os.environ["TODO_DB_PASSWORD"] = "db8F56hJ2dgZgFK9!b^9"
-    os.environ["TODO_DB_HOST"] = "riku.shoshin.uwaterloo.ca"
-    os.environ["TODO_DB_NAME"] = "SE101_Team_23"
-    yield
+def setup_test_table():
+    """Create and setup test table before all tests."""
+    os.environ["TODO_TABLE_NAME"] = "test_tasks"  # Use test table during tests
+    load_dotenv()
+    conn = connect_db()
+    cursor = conn.cursor()
+    
+    # Create test table
+    create_sql = """
+    CREATE TABLE IF NOT EXISTS test_tasks (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        userid VARCHAR(255) NOT NULL,
+        title VARCHAR(255) NOT NULL,
+        notes TEXT,
+        due_date DATE,
+        status VARCHAR(50) DEFAULT 'pending',
+        priority INT DEFAULT 0,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+    );
+    """
+    cursor.execute(create_sql)
+    conn.commit()
+    cursor.close()
+    conn.close()
 
-# -------------------------------
-# Flask test client
-# -------------------------------
+@pytest.fixture
+def db():
+    """Provide database connection for each test."""
+    conn = connect_db()
+    yield conn
+    # Clean up test data after each test
+    cursor = conn.cursor()
+    cursor.execute("DELETE FROM test_tasks")
+    conn.commit()
+    cursor.close()
+    conn.close()
+
+@pytest.fixture
+def task(db):
+    """Create a sample task for testing."""
+    cursor = db.cursor()
+    cursor.execute(f"""
+        INSERT INTO test_tasks (userid, title, notes)
+        VALUES ('{os.environ["TODO_DB_USER"]}', 'Test Task', 'Test Notes')
+    """)
+    task_id = cursor.lastrowid
+    db.commit()
+    cursor.close()
+    
+    return task_id
+
 @pytest.fixture
 def client():
-    app.config["TESTING"] = True
+    """Provide a Flask test client."""
+    app.config['TESTING'] = True  # Enable testing mode
     with app.test_client() as client:
         yield client
 
-# -------------------------------
-# Ensure tasks table exists
-# -------------------------------
-@pytest.fixture(scope="module", autouse=True)
-def setup_db():
-    create_table()
-    yield
-
-# -------------------------------
-# Clean tasks table before & after each test
-# -------------------------------
-@pytest.fixture(autouse=True)
-def clear_tasks():
-    conn = connect_db()
-    cursor = conn.cursor()
-    cursor.execute("DELETE FROM tasks WHERE userid = %s", (TEST_USER,))
-    conn.commit()
-    cursor.close()
-    conn.close()
-    yield
-    conn = connect_db()
-    cursor = conn.cursor()
-    cursor.execute("DELETE FROM tasks WHERE userid = %s", (TEST_USER,))
-    conn.commit()
-    cursor.close()
-    conn.close()
-
-# -------------------------------
-# Helper to insert task
-# -------------------------------
-def insert_task(title, due, status="pending", priority=1):
-    """Insert task into DB. Optional: set priority if your schema uses it."""
-    conn = connect_db()
-    cursor = conn.cursor()
-    cursor.execute(
-        """
-        INSERT INTO tasks (userid, title, due_date, status, priority)
-        VALUES (%s, %s, %s, %s, %s)
-        """,
-        (TEST_USER, title, due, status, priority),
-    )
-    conn.commit()
-    cursor.close()
-    conn.close()
-
-# -------------------------------
-# Helper to call endpoint
-# -------------------------------
-def get_next_task(client):
-    response = client.get("/tasks/next")
-    return response
-
-# -------------------------------
-# Tests
-# -------------------------------
-def test_next_returns_highest_priority_and_due_soonest(client):
-    insert_task("Task Low Priority Later", date.today() + timedelta(days=2), priority=1)
-    insert_task("Task High Priority Later", date.today() + timedelta(days=2), priority=5)
-    insert_task("Urgent Today", date.today(), priority=10)
-
-    response = get_next_task(client)
+def test_successful_delete(client, db, task):
+    """Test successful deletion of a task"""
+    response = client.post(f'/tasks/delete/{task}')
+    
     assert response.status_code == 200
-    data = response.get_json()
-    assert data["title"] == "Urgent Today"
+    assert response.json == {"message": "Task deleted successfully"}
+    
+    # Verify task is actually deleted
+    cursor = db.cursor()
+    cursor.execute("SELECT * FROM test_tasks WHERE id = %s", (task,))
+    assert cursor.fetchone() is None
+    cursor.close()
 
-
-def test_next_ignores_done_and_cancelled(client):
-    insert_task("Completed Task", date.today(), status="done")
-    insert_task("Cancelled Task", date.today(), status="cancelled")
-    insert_task("Active Task", date.today(), status="pending")
-
-    response = get_next_task(client)
-    assert response.status_code == 200
-    data = response.get_json()
-    assert data["title"] == "Active Task"
-
-
-def test_next_returns_404_when_no_tasks(client):
-    # Ensure table is empty
-    response = get_next_task(client)
+def test_delete_nonexistent_task(client):
+    """Test deletion of a non-existent task"""
+    response = client.post('/tasks/delete/999')
+    
     assert response.status_code == 404
-    data = response.get_json()
-    assert "No actionable tasks" in data["message"]
+    assert response.json == {"error": "Task not found"}
+
+def test_delete_no_authorization(client, db):
+    """Test deletion without proper authorization"""
+    cursor = db.cursor()
+    cursor.execute("""
+        INSERT INTO test_tasks (userid, title, notes)
+        VALUES ('INVALID_USER', 'Test Task', 'Test Notes')
+    """)
+    task_id = cursor.lastrowid
+    cursor.execute(f"SELECT * FROM test_tasks WHERE id = {task_id}")
+    print(cursor.fetchone())
+    db.commit()
+    cursor.close()
+    
+    response = client.post(f"/tasks/delete/{task_id}")
+
+    assert response.status_code == 403
+    assert response.json == {"error": "Unauthorized"}
+
+def test_update_ok(client, db, task):
+    """Test successful update of a task"""
+    update_data = {
+        "title": "Updated Task",
+        "notes": "Updated Notes",
+        "due_date": "2024-12-31",
+        "status": "completed",
+        "priority": 2
+    }
+    response = client.post(f'/tasks/update/{task}', json=update_data)
+
+    assert response.status_code == 200
+    assert response.json["message"] == f"Task {task} updated successfully"
+    
+    # Verify task is actually updated
+    cursor = db.cursor()
+    cursor.execute("SELECT * FROM test_tasks WHERE id = %s", (task,))
+    updated_task = cursor.fetchone()
+
+    print(updated_task)
+
+    assert updated_task['title'] == "Updated Task"
+    assert updated_task['notes'] == "Updated Notes"
+    assert str(updated_task['due_date']) == "2024-12-31"
+    assert updated_task['status'] == "completed"
+    assert updated_task['priority'] == 2
+    assert updated_task['userid'] == os.environ["TODO_DB_USER"]
+    cursor.close()
+
+def test_update_invalid_date(client, task):
+    """Test update with invalid date format"""
+    update_data = {
+        "due_date": "31-12-2024"  # Invalid format
+    }
+    response = client.post(f'/tasks/update/{task}', json=update_data)
+
+    assert response.status_code == 400
+    assert response.json == {"error": "Invalid date format. Use YYYY-MM-DD."}
+
+def test_update_invalid_priority(client, task):
+    """Test update with non-integer priority"""
+    update_data = {
+        "priority": "high"  # Invalid priority
+    }
+    response = client.post(f'/tasks/update/{task}', json=update_data)
+
+    assert response.status_code == 400
+    assert response.json == {"error": "Priority must be an integer"}
+
+def test_update_no_fields(client, task):
+    """Test update with no valid fields"""
+    update_data = {
+        "invalid_field": "value"
+    }
+    response = client.post(f'/tasks/update/{task}', json=update_data)
+
+    assert response.status_code == 400
+    assert response.json == {"error": "No valid fields to update"}
+
+def test_update_unauthorized(client, db):
+    """Test update without proper authorization"""
+    cursor = db.cursor()
+    cursor.execute("""
+        INSERT INTO test_tasks (userid, title, notes)
+        VALUES ('INVALID_USER', 'Test Task', 'Test Notes')
+    """)
+    task_id = cursor.lastrowid
+    db.commit()
+    cursor.close()
+    
+    update_data = {
+        "title": "Updated Task"
+    }
+    response = client.post(f"/tasks/update/{task_id}", json=update_data)
+
+    assert response.status_code == 403
+    assert response.json == {"error": "Unauthorized"}
+
+def test_update_nonexistent_task(client):
+    """Test update of a non-existent task"""
+    update_data = {
+        "title": "Updated Task"
+    }
+    response = client.post('/tasks/update/999', json=update_data)
+
+    assert response.status_code == 404
+    assert response.json == {"error": "Task not found"}
+
+def test_next_with_due_dates(client, db):
+    """Return the highest priority task with the earliest due date."""
+    cursor = db.cursor()
+    cursor.execute("""
+        INSERT INTO test_tasks (userid, title, status, due_date, priority)
+        VALUES
+            (%s, 'Low Priority Later', 'pending', '2025-01-10', 3),
+            (%s, 'High Priority Earlier', 'pending', '2024-12-31', 1),
+            (%s, 'Medium Priority Middle', 'pending', '2025-01-05', 2)
+    """, (os.environ["TODO_DB_USER"],)*3)
+    db.commit()
+    cursor.close()
+
+    response = client.get("/tasks/next")
+
+    assert response.status_code == 200
+    data = response.json
+    assert data["title"] == "High Priority Earlier"
+    assert data["priority"] == 1
+    assert str(data["due_date"]) == "2024-12-31"
+
+
+def test_next_with_null_due_dates(client, db):
+    """Return the earliest created task if no due dates exist."""
+    cursor = db.cursor()
+    cursor.execute("""
+        INSERT INTO test_tasks (userid, title, status, priority, created_at)
+        VALUES
+            (%s, 'First Created', 'pending', 1, '2024-01-01 00:00:00'),
+            (%s, 'Second Created', 'pending', 1, '2024-02-01 00:00:00')
+    """, (os.environ["TODO_DB_USER"],)*2)
+    db.commit()
+    cursor.close()
+
+    response = client.get("/tasks/next")
+
+    assert response.status_code == 200
+    data = response.json
+    assert data["title"] == "First Created"
+    assert data["priority"] == 1
+
+
+def test_next_excludes_completed_and_cancelled(client, db):
+    """Ignore 'done' and 'cancelled' tasks when selecting next task."""
+    cursor = db.cursor()
+    cursor.execute("""
+        INSERT INTO test_tasks (userid, title, status, priority, due_date)
+        VALUES
+            (%s, 'Completed Task', 'done', 1, '2024-12-01'),
+            (%s, 'Cancelled Task', 'cancelled', 1, '2024-12-01'),
+            (%s, 'Pending Task', 'pending', 1, '2024-12-01')
+    """, (os.environ["TODO_DB_USER"],)*3)
+    db.commit()
+    cursor.close()
+
+    response = client.get("/tasks/next")
+
+    assert response.status_code == 200
+    data = response.json
+    assert data["title"] == "Pending Task"
+    assert data["status"] == "pending"
+
+
+def test_next_no_actionable_tasks(client, db):
+    """Return 404 when no pending or incomplete tasks exist."""
+    cursor = db.cursor()
+    cursor.execute("""
+        INSERT INTO test_tasks (userid, title, status)
+        VALUES
+            (%s, 'Done Task', 'done'),
+            (%s, 'Cancelled Task', 'cancelled')
+    """, (os.environ["TODO_DB_USER"],)*2)
+    db.commit()
+    cursor.close()
+
+    response = client.get("/tasks/next")
+
+    assert response.status_code == 404
+    assert response.json == {"message": "No actionable tasks found."}
+
+
+def test_next_unauthorized_user(client, db):
+    """Return 404 for tasks belonging to other users."""
+    cursor = db.cursor()
+    cursor.execute("""
+        INSERT INTO test_tasks (userid, title, status)
+        VALUES
+            ('INVALID_USER', 'Their Task', 'pending')
+    """)
+    db.commit()
+    cursor.close()
+
+    response = client.get("/tasks/next")
+
+    assert response.status_code == 404
+    assert response.json == {"message": "No actionable tasks found."}
+
+
+def test_next_handles_db_error(monkeypatch, client):
+    """Simulate database connection failure and return 500."""
+    def mock_connect_db():
+        raise RuntimeError("Simulated DB failure")
+    
+    monkeypatch.setattr("src.todo.connect_db", mock_connect_db)
+    
+    response = client.get("/tasks/next")
+
+    assert response.status_code == 500
+    assert "Simulated DB failure" in response.json["Error"]
