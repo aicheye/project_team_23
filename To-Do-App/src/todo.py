@@ -1,10 +1,10 @@
 import os
-from datetime import datetime
+from datetime import datetime, date
 from typing import Any, Dict
 
 import pymysql
 from dotenv import load_dotenv
-from flask import Flask, render_template, request
+from flask import Flask, render_template, request, jsonify
 from flask.typing import ResponseReturnValue
 
 app = Flask(__name__)
@@ -212,54 +212,63 @@ def delete(id: int) -> ResponseReturnValue:
 
 
 @app.route("/tasks/next", methods=["GET"])
-def next() -> ResponseReturnValue:
+def next_task():
     """
-    Return the next actionable task for the current user.
-    Highest priority incomplete task with the nearest due date.
-    If no due date, use created_at timestamp.
+    Return the next actionable task for the current user:
+    - Highest priority incomplete task with nearest due date.
+    - If no due date, use created_at timestamp.
     """
     try:
         conn = connect_db()
         cursor = conn.cursor()
 
-        cursor.execute("SELECT USER()")
-        userid_row = cursor.fetchone()
-        userid = userid_row["USER()"] if userid_row else None
+        # Get current user for tests (or from MySQL USER())
+        userid = os.environ.get("TODO_DB_USER")
+        if not userid:
+            cursor.execute("SELECT USER()")
+            userid_row = cursor.fetchone()
+            userid = userid_row["USER()"] if userid_row else None
 
         if not userid:
-            # Note: This returns a 500 error in Flask, which matches your test failures' root cause.
             raise RuntimeError("Could not determine current DB user.")
-        
-        query = """
-            SELECT * FROM tasks
-            WHERE userid = %s
-                AND (status IS NULL OR status NOT IN ('done', 'cancelled'))
-            ORDER BY
-                -- 1. Prioritize tasks with lower/higher 'priority' (assuming 1 is highest priority)
-                priority ASC, 
-                -- 2. Prioritize tasks with an actual 'due_date'
-                CASE WHEN due_date IS NULL THEN 1 ELSE 0 END,
-                -- 3. Sort by the nearest 'due_date'
-                due_date ASC,
-                -- 4. As a tie-breaker, sort by 'created_at' (older is "next")
-                created_at ASC
-            LIMIT 1;
+
+        # Use table name from environment (test vs production)
+        table_name = os.environ.get("TODO_TABLE_NAME", "tasks")
+        print("DEBUG: Using table =", table_name)
+        print("DEBUG: Using userid =", userid)
+
+        # Correct SQL, no trailing comma in ORDER BY
+        query = f"""
+        SELECT * FROM {table_name}
+        WHERE userid = %s
+          AND (status IS NULL OR status NOT IN ('done', 'cancelled'))
+        ORDER BY
+            priority ASC,
+            CASE WHEN due_date IS NULL THEN 1 ELSE 0 END,
+            due_date ASC,
+            created_at ASC
+        LIMIT 1;
         """
-        # Sentences should be split to keep them short.
-        # The query uses a placeholder for security.
+
         cursor.execute(query, (userid,))
         task = cursor.fetchone()
         cursor.close()
         conn.close()
 
         if not task:
-            return {"message": "No actionable tasks found."}, 404
-        
-        # Return the found task and a 200 status code.
-        return task, 200
+            return jsonify({"message": "No actionable tasks found."}), 404
+
+        # Format dates for JSON responses
+        if task.get("due_date") and isinstance(task["due_date"], (datetime, date)):
+            task["due_date"] = task["due_date"].strftime("%Y-%m-%d")
+        if task.get("created_at") and isinstance(task["created_at"], (datetime, date)):
+            task["created_at"] = task["created_at"].strftime("%Y-%m-%d %H:%M:%S")
+
+        return jsonify(task), 200
 
     except Exception as e:
-        return {"Error": str(e)}, 500
+        print("DEBUG /tasks/next error:", e)
+        return jsonify({"Error": str(e)}), 500
 
 @app.route('/tasks/today')
 def today():
