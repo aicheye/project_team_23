@@ -103,7 +103,7 @@ User stories for CampusYap MVP organized across 4 one-week sprints. Each story i
 
 **Story Points:** 5  
 **Priority:** P0  
-**Assignee:** Qinkai
+**Assignee:** Olivia
 
 **Acceptance Criteria:**
 - [ ] POST `/api/post` endpoint accepts authenticated requests
@@ -129,7 +129,7 @@ User stories for CampusYap MVP organized across 4 one-week sprints. Each story i
 
 **Story Points:** 5  
 **Priority:** P0  
-**Assignee:** Qinkai
+**Assignee:** Matthew
 
 **Acceptance Criteria:**
 - [ ] GET `/api/posts?lat=<lat>&lon=<lon>` endpoint
@@ -213,7 +213,7 @@ User stories for CampusYap MVP organized across 4 one-week sprints. Each story i
 
 **Story Points:** 2  
 **Priority:** P0  
-**Assignee:** Gabriel
+**Assignee:** Olivia
 
 **Acceptance Criteria:**
 - [ ] On first launch after verification, request location permission
@@ -237,7 +237,7 @@ User stories for CampusYap MVP organized across 4 one-week sprints. Each story i
 
 **Story Points:** 5  
 **Priority:** P0  
-**Assignee:** Gabriel
+**Assignee:** Matthew
 
 **Acceptance Criteria:**
 - [ ] Feed screen with RecyclerView or LazyColumn
@@ -263,7 +263,7 @@ User stories for CampusYap MVP organized across 4 one-week sprints. Each story i
 
 **Story Points:** 3  
 **Priority:** P1  
-**Assignee:** Gabriel
+**Assignee:** Qinkai
 
 **Acceptance Criteria:**
 - [ ] Tapping post in feed navigates to detail screen
@@ -320,7 +320,7 @@ User stories for CampusYap MVP organized across 4 one-week sprints. Each story i
 
 **Story Points:** 3  
 **Priority:** P0  
-**Assignee:** Matthew
+**Assignee:** Olivia
 
 **Acceptance Criteria:**
 - [ ] Upvote and downvote buttons on each post in feed
@@ -370,7 +370,7 @@ User stories for CampusYap MVP organized across 4 one-week sprints. Each story i
 
 **Story Points:** 3  
 **Priority:** P1  
-**Assignee:** Matthew
+**Assignee:** Sean
 
 **Acceptance Criteria:**
 - [ ] POST `/api/reply/<post_id>` accepts content and anon_id
@@ -395,7 +395,7 @@ User stories for CampusYap MVP organized across 4 one-week sprints. Each story i
 
 **Story Points:** 3  
 **Priority:** P1  
-**Assignee:** Gabriel
+**Assignee:** Qinkai
 
 **Acceptance Criteria:**
 - [ ] "Reply" button in post detail screen
