@@ -1,4 +1,3 @@
-
 # To-Do-App Project Charter
 
 ## 1. Project Overview
