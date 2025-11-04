@@ -214,7 +214,6 @@ def delete(id: int) -> ResponseReturnValue:
 @app.route("/tasks/next", methods=["GET"])
 def next() -> ResponseReturnValue:
     """
-    TODO: Implement next_task().
     Return the next actionable task for the current user.
     Highest priority incomplete task with the nearest due date.
     If no due date, use created_at timestamp.
@@ -227,22 +226,27 @@ def next() -> ResponseReturnValue:
         userid_row = cursor.fetchone()
         userid = userid_row["USER()"] if userid_row else None
 
-        # Satisfies charter requirements to catch ALL exceptions
         if not userid:
+            # Note: This returns a 500 error in Flask, which matches your test failures' root cause.
             raise RuntimeError("Could not determine current DB user.")
         
         query = """
-            SELECT * FROM TASKS
+            SELECT * FROM tasks
             WHERE userid = %s
-                AND (status is NULL OR status NOT IN ('done', 'cancelled'))
+                AND (status IS NULL OR status NOT IN ('done', 'cancelled'))
             ORDER BY
-                CASE WHEN due_date IS NULL THEN 1 ELSE 0 END -- prioritize tasks with due dates
+                -- 1. Prioritize tasks with lower/higher 'priority' (assuming 1 is highest priority)
+                priority ASC, 
+                -- 2. Prioritize tasks with an actual 'due_date'
+                CASE WHEN due_date IS NULL THEN 1 ELSE 0 END,
+                -- 3. Sort by the nearest 'due_date'
                 due_date ASC,
-                priority ASC,
-                created_at ASC,
+                -- 4. As a tie-breaker, sort by 'created_at' (older is "next")
+                created_at ASC
             LIMIT 1;
         """
-
+        # Sentences should be split to keep them short.
+        # The query uses a placeholder for security.
         cursor.execute(query, (userid,))
         task = cursor.fetchone()
         cursor.close()
@@ -250,13 +254,15 @@ def next() -> ResponseReturnValue:
 
         if not task:
             return {"message": "No actionable tasks found."}, 404
+        
+        # Return the found task and a 200 status code.
+        return task, 200
 
     except Exception as e:
         return {"Error": str(e)}, 500
 
-
-@app.route("/tasks/today", methods=["GET"])
-def today() -> ResponseReturnValue:
+@app.route('/tasks/today')
+def today():
     """
     TODO: Implement today_tasks().
     Return all tasks due today for the current user.
