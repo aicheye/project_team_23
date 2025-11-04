@@ -148,7 +148,7 @@ def add() -> ResponseReturnValue:
     return {"error": "Invalid request method."}, 405
 
 
-@app.route("/tasks/<int:id>", methods=["PUT"])
+@app.route("/tasks/update/<int:id>", methods=["POST"])
 def update(id: int) -> ResponseReturnValue:
     """
     Update fields on an existing task (title, notes, due_date, status, priority).
@@ -232,7 +232,7 @@ WHERE id = {id} AND userid = '{get_db_config()["user"]}';"""
         return {"error": str(e)}, 500
 
 
-@app.route("/tasks/<int:id>", methods=["DELETE"])
+@app.route("/tasks/delete/<int:id>", methods=["POST"])
 def delete(id: int) -> ResponseReturnValue:
     try:
         conn = connect_db()
