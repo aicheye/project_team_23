@@ -53,7 +53,7 @@ User stories for CampusYap MVP organized across 4 one-week sprints. Each story i
 
 **Story Points:** 3  
 **Priority:** P0  
-**Assignee:** Qinkai
+**Assignee:** Gabriel
 
 **Acceptance Criteria:**
 - [ ] SQLite database initialization script created
