@@ -1,6 +1,6 @@
 import os
 from datetime import datetime
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 
 import pymysql
 from dotenv import load_dotenv
@@ -62,9 +62,11 @@ def create_table() -> None:
     cursor.close()
     conn.close()
 
+
 def get_table_name() -> str:
     """Get the table name based on the environment."""
     return os.environ.get("TODO_TABLE_NAME", "tasks")
+
 
 # ---------------------
 # Routes (this is where we will implement our functions)
@@ -88,10 +90,64 @@ def index() -> ResponseReturnValue:
 @app.route("/tasks", methods=["POST"])
 def add() -> ResponseReturnValue:
     """
-    TODO: Implement add() function.
-    Creates a new task record with fields title, notes (optional), due_date (optional), priority (optional). Returns the created task id or object.
+    add() creates a new task record in the database.
+    Fields: title: string, notes: string (optional), due_date: string (optional), priority: string (optional).
+    Returns: the created task id.
     """
-    pass
+
+    task: Dict[str, Optional[Any]] = {
+        "title": None,
+        "notes": None,
+        "due_date": None,
+        "priority": None,
+    }
+
+    if (
+        request.method == "POST"
+        and request.content_type == "application/x-www-form-urlencoded"
+    ):
+        data = request.form.to_dict()
+        task["title"] = data.get("title")
+        task["notes"] = data.get("notes")
+        due_date_str = data.get("due_date")
+        if due_date_str:
+            try:
+                task["due_date"] = datetime.strptime(due_date_str, "%Y-%m-%d").date()
+            except ValueError:
+                return {"error": "Invalid date format. Use YYYY-MM-DD."}, 400
+        priority_str = data.get("priority")
+        if priority_str and priority_str.isdigit():
+            task["priority"] = int(priority_str)
+
+        if not task["title"]:
+            return {"error": "Title is required."}, 400
+
+        try:
+            conn = connect_db()
+            cursor = conn.cursor()
+            insert_sql = """
+            INSERT INTO tasks (userid, title, notes, due_date, priority)
+             VALUES (%s, %s, %s, %s, %s);
+            """
+            cursor.execute(
+                insert_sql,
+                (
+                    get_db_config()["user"],
+                    task["title"],
+                    task["notes"],
+                    task["due_date"],
+                    task["priority"],
+                ),
+            )
+            conn.commit()
+            task_id = cursor.lastrowid
+            cursor.close()
+            conn.close()
+            return {"task_id": task_id}, 200
+        except Exception as e:
+            return {"error": f"Error adding task: {e}"}, 500
+
+    return {"error": "Invalid request method."}, 405
 
 
 @app.route("/tasks/update/<int:id>", methods=["POST"])
@@ -107,13 +163,13 @@ def update(id: int) -> ResponseReturnValue:
 
         # Get request data
         data = None
-        if (request.is_json):
+        if request.is_json:
             data = request.get_json()
-        elif (request.content_type == 'application/x-www-form-urlencoded'):
+        elif request.content_type == "application/x-www-form-urlencoded":
             data = request.form.to_dict()
         if not data:
             return {"error": "No update data provided"}, 400
-        
+
         # Verify task exists and belongs to user
         cursor.execute(f"SELECT userid FROM {get_table_name()} WHERE id = %s;", id)
         task = cursor.fetchone()
@@ -136,34 +192,36 @@ def update(id: int) -> ResponseReturnValue:
 
         # Build update query dynamically
         update_parts = []
-        string_fields = ['title', 'notes', 'status']
+        string_fields = ["title", "notes", "status"]
 
         for field in string_fields:
             if field in data:
                 update_parts.append(f"{field} = '{data[field]}'")
-        
-        if 'priority' in data:
+
+        if "priority" in data:
             try:
-                priority = int(data['priority'])
+                priority = int(data["priority"])
                 update_parts.append(f"priority = {priority}")
             except ValueError:
                 return {"error": "Priority must be an integer"}, 400
-        
-        if 'due_date' in data:
+
+        if "due_date" in data:
             try:
-                update_parts.append(f"due_date = '{datetime.strptime(data['due_date'], '%Y-%m-%d').date()}'")
+                update_parts.append(
+                    f"due_date = '{datetime.strptime(data['due_date'], '%Y-%m-%d').date()}'"
+                )
             except ValueError:
                 return {"error": "Invalid date format. Use YYYY-MM-DD."}, 400
-        
+
         if not update_parts:
             return {"error": "No valid fields to update"}, 400
-        
-        print ("Update parts:", update_parts)
+
+        print("Update parts:", update_parts)
 
         query = f"""UPDATE {get_table_name()}
 SET {", ".join(update_parts)} 
 WHERE id = {id} AND userid = '{get_db_config()["user"]}';"""
-        
+
         print(query)
 
         cursor.execute(query)
@@ -211,7 +269,6 @@ def delete(id: int) -> ResponseReturnValue:
         return {"error": f"Error deleting task: {e}"}, 500
 
 
-
 @app.route("/tasks/next", methods=["GET"])
 def next() -> ResponseReturnValue:
     """
@@ -235,13 +292,16 @@ def tomorrow() -> ResponseReturnValue:
     try:
         conn = connect_db()
         cursor = conn.cursor()
-        cursor.execute("SELECT * FROM tasks WHERE due_date = CURDATE() + INTERVAL 1 DAY;")
+        cursor.execute(
+            "SELECT * FROM tasks WHERE due_date = CURDATE() + INTERVAL 1 DAY;"
+        )
         tasks = cursor.fetchall()
         cursor.close()
         conn.close()
         return render_template("index.html", tasks=tasks)
     except Exception as e:
         return f"Error loading tasks: {e}", 500
+
 
 # ---------------------
 # Run app
