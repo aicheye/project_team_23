@@ -1,5 +1,3 @@
-<!-- Now we can get rid of everything in index.html because we can inherit from master.html -->
-<!-- We use Jinja2 syntax in Flask -->
 {% extends 'master.html' %}
 
 {% block head %}
@@ -7,117 +5,94 @@
 {% endblock %}
 
 {% block body %}
-<body style="padding: 2rem">
 <h1>Task Master</h1>
 
-<!-- Quick actions -->
 <div style="margin-bottom: 1rem;">
-    <a class="btn" href="/tasks">All</a>
-    <a class="btn" href="/tasks/today">Today</a>
-    <a class="btn" href="/tasks/tomorrow">Tomorrow</a>
-    <a class="btn" href="/tasks/next">Next</a>
+    <input type="checkbox" id="todayFilter" onchange="filterTasks('today')"> Today
+    <input type="checkbox" id="tomorrowFilter" onchange="filterTasks('tomorrow')"> Tomorrow
+    <input type="checkbox" id="nextFilter" onchange="filterTasks('next')"> Next
 </div>
 
-<!-- Add task form -->
-<section id="add-task" style="margin-bottom: 2rem;">
+<section id="add-task">
     <h2>Add Task</h2>
     <form action="/tasks" method="post">
-        <div>
-            <label for="title">Title<span style="color: red;">*</span></label>
-            <input id="title" maxlength="255" name="title" required/>
-        </div>
-        <div>
-            <label for="notes">Notes</label>
-            <input id="notes" name="notes"/>
-        </div>
-        <div>
-            <label for="due_date">Due date</label>
-            <input id="due_date" name="due_date" type="date"/>
-        </div>
-        <div>
-            <label for="priority">Priority</label>
-            <input id="priority" min="0" name="priority" type="number" value="0"/>
-        </div>
-        <div>
-            <button type="submit">Add</button>
-        </div>
+        <label>Title* <input name="title" required></label><br>
+        <label>Notes <input name="notes"></label><br>
+        <label>Due Date <input name="due_date" type="date"></label><br>
+        <label>Priority <input name="priority" type="number" value="0"></label><br>
+        <button type="submit">Add</button>
     </form>
 </section>
 
-<!-- Tasks list -->
 <section id="tasks-list">
     <h2>My Tasks</h2>
-    <ul>
+    <ul id="taskContainer">
         {% for t in tasks %}
-        <li style="margin-bottom:0.5rem;">
+        <li data-due="{{ t.due_date }}" data-id="{{ t.id }}">
             <strong>{{ t.title }}</strong>
-            {% if t.due_date %}<small>— due {{ t.due_date }}</small>{% else %}<small>— no due date</small>{% endif %}
-            <small>created {{ t.created_at }}</small>
+            {% if t.due_date %}<small>— due {{ t.due_date }}</small>{% endif %}
             <div>
-                <small>{{ t.notes }}</small><br/>
-                <small>{{ t.status }} • priority: {{ t.priority }}</small><br/>
-                <small style="color:#777">Last updated at {{ t.updated_at }} by {{ t.userid }}</small>
-            </div>
-
-            <!-- Actions: Edit, Delete -->
-            <div style="margin-top:0.25rem;">
-                <a href="#" onclick="toggleEdit({{ t.id }})">Edit</a>
-
-                <form action="/tasks/delete/{{ t.id }}" method="post" onsubmit="return confirm('Delete this task?');"
-                      style="display:inline;">
-                    <button type="submit">Delete</button>
-                </form>
-            </div>
-
-            <!-- Edit form (hidden by default) -->
-            <div id="edit-form-{{ t.id }}"
-                 style="max-width: fit-content; display:none; margin-top:0.5rem; padding:0.5rem; border:1px solid #aaa;">
-                <form action="/tasks/update/{{ t.id }}" method="post">
-                    <div>
-                        <label for="title-{{ t.id }}">Title<span style="color: red">*</span></label>
-                        <input id="title-{{ t.id }}" maxlength="255" name="title" required value="{{ t.title }}"/>
-                    </div>
-                    <div>
-                        <label for="notes-{{ t.id }}">Notes</label>
-                        <input id="notes-{{ t.id }}" name="notes" value="{{ t.notes }}"/>
-                    </div>
-                    <div>
-                        <label for="due_date-{{ t.id }}">Due date</label>
-                        <input id="due_date-{{ t.id }}" name="due_date" type="date" value="{{ t.due_date }}"/>
-                    </div>
-                    <div>
-                        <label for="status-{{ t.id }}">Status</label>
-                        <input id="status-{{ t.id }}" name="status" value="{{ t.status }}"/>
-                    </div>
-                    <div>
-                        <label for="priority-{{ t.id }}">Priority</label>
-                        <input id="priority-{{ t.id }}" min="0" name="priority" type="number" value="{{ t.priority }}"/>
-                    </div>
-                    <div style="margin-top:0.5rem;">
-                        <button type="submit">Save</button>
-                        <button onclick="toggleEdit({{ t.id }})" type="button">Cancel</button>
-                    </div>
-                </form>
+                <small>{{ t.notes }}</small><br>
+                <small>{{ t.status }} • priority: {{ t.priority }}</small>
             </div>
         </li>
+        <form action="/tasks/delete/{{ t.id }}" method="post" onsubmit="return confirm('Delete this task?');" style="display:inline;">
+            <button type="submit">Delete</button>
+        </form>
         {% else %}
         <li>No tasks yet.</li>
         {% endfor %}
     </ul>
 </section>
-</body>
 
-<!-- Script to toggle edit forms -->
 <script>
-    function toggleEdit(id) {
-        var el = document.getElementById('edit-form-' + id);
-        if (!el) return;
-        if (el.style.display === 'none' || el.style.display === '') {
-            el.style.display = 'block';
-        } else {
-            el.style.display = 'none';
+async function filterTasks() {
+    const items = document.querySelectorAll("#taskContainer li");
+    const todayCheckbox = document.getElementById("todayFilter");
+    const tomorrowCheckbox = document.getElementById("tomorrowFilter");
+    const nextCheckbox = document.getElementById("nextFilter");
+
+    const today = new Date().toISOString().slice(0,10);
+    const tomorrowDate = new Date();
+    tomorrowDate.setDate(tomorrowDate.getDate() + 1);
+    const tomorrow = tomorrowDate.toISOString().slice(0,10);
+
+    if(nextCheckbox.checked) {
+        // Hide all tasks first
+        items.forEach(li => li.style.display = "none");
+
+        // Fetch the next task from backend
+        try {
+            const res = await fetch("/tasks/next");
+            if(res.ok) {
+                const task = await res.json();
+                const li = document.querySelector(`#taskContainer li[data-id='${task.id}']`);
+                if(li) li.style.display = "block";
+            } else {
+                console.log("No next task found or error fetching next task.");
+            }
+        } catch(err) {
+            console.error("Error fetching next task:", err);
         }
+        return; // exit early, don't run the other filters
     }
+
+    // If not filtering by next, show/hide based on today/tomorrow
+    items.forEach(li => {
+        const due = li.dataset.due;
+        let show = true;
+
+        if(todayCheckbox.checked && due !== today) show = false;
+        if(tomorrowCheckbox.checked && due !== tomorrow) show = false;
+
+        li.style.display = show ? 'block' : 'none';
+    });
+}
+
+// Call filterTasks() on checkbox change
+document.querySelectorAll("#todayFilter, #tomorrowFilter, #nextFilter").forEach(cb => {
+    cb.addEventListener("change", filterTasks);
+});
 </script>
 
 {% endblock %}
