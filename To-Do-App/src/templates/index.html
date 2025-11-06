@@ -36,6 +36,7 @@
                 <small>{{ t.status }} • priority: {{ t.priority }}</small>
             </div>
         </li>
+        <a href="/tasks/update/{{ t.id }}"><button type="button">Update</button></a>
         <form action="/tasks/delete/{{ t.id }}" method="post" onsubmit="return confirm('Delete this task?');" style="display:inline;">
             <button type="submit">Delete</button>
         </form>

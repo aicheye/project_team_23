@@ -140,6 +140,31 @@ def add() -> ResponseReturnValue:
     except Exception as e:
         return {"error": f"Error adding task: {e}"}, 500
 
+# This function is purely to render the form, this is NOT the update() function
+@app.route("/tasks/update/<int:id>", methods=["GET"])
+def update_form(id: int) -> ResponseReturnValue:
+    """
+    Display the update form for a specific task.
+    """
+    try:
+        conn = connect_db()
+        cursor = conn.cursor()
+        
+        cursor.execute(f"SELECT * FROM {get_table_name()} WHERE id = %s;", (id,))
+        task = cursor.fetchone()
+        
+        cursor.close()
+        conn.close()
+        
+        if task is None:
+            return {"error": "Task not found"}, 404
+            
+        if task.get("userid") != get_db_config()["user"]:
+            return {"error": "Unauthorized"}, 403
+        
+        return render_template("update.html", task=task)
+    except Exception as e:
+        return f"Error loading task: {e}", 500
 
 @app.route("/tasks/update/<int:id>", methods=["POST"])
 def update(id: int) -> ResponseReturnValue:
@@ -221,7 +246,12 @@ WHERE id = {id} AND userid = '{get_db_config()["user"]}';"""
         cursor.close()
         conn.close()
 
-        return {"message": f"Task {id} updated successfully"}, 200
+        # Redirect to index if form submission, return JSON if API call
+        if request.content_type == "application/x-www-form-urlencoded":
+            from flask import redirect, url_for
+            return redirect(url_for("index"))
+        else:
+            return {"message": f"Task {id} updated successfully"}, 200
 
     except Exception as e:
         return {"error": str(e)}, 500
