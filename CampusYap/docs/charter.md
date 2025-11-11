@@ -9,20 +9,23 @@ Develop a **mobile-first, location-aware anonymous discussion app** for Universi
 
 **Scope:**  
 Deliver a **functional Android prototype** that supports:
+
 - Anonymous posting and replying within a campus geofence.
 - Verification through school email (uwaterloo.ca or mylaurier.ca).
 - Location-based feed filtering using Android location services.
 - Upvote/downvote ranking system for posts.
 - Basic moderation to reduce spam and abuse.
 
-**Out of Scope:**  
-- iOS version or cross-platform support.  
-- Advanced AI moderation, sentiment analysis, or analytics.  
+**Out of Scope:**
+
+- iOS version or cross-platform support.
+- Advanced AI moderation, sentiment analysis, or analytics.
 - Monetization, ad integration, or external campus feeds.
 
 ## 2. Objectives and Success Criteria
 
 **Objectives**
+
 - Build a responsive **Android app** with a simple and intuitive interface for viewing and creating anonymous posts.
 - Implement **geolocation-based visibility**, limiting posts to nearby users (~10 km).
 - Integrate **email domain verification** through token-based confirmation.
@@ -31,6 +34,7 @@ Deliver a **functional Android prototype** that supports:
 - Maintain strong **privacy and anonymity**, ensuring minimal identifiable data storage.
 
 **Success Criteria**
+
 - Users can verify using school emails and access the app only after confirmation.
 - Posts appear only for users located within a defined campus radius.
 - Posts, replies, and votes persist correctly in the backend.
@@ -43,30 +47,32 @@ Deliver a **functional Android prototype** that supports:
 **Product Owner / Instructor:** d3feng (final approver)
 
 **Development Team:**
-- **Qinkai**  
-  - Implements: backend post model + geolocation filtering  
-  - Tests: verification flow  
+
+- **Qinkai**
+  - Implements: backend post model + geolocation filtering
+  - Tests: verification flow
   - Reviews: Android network integration
-- **Gabriel**  
-  - Implements: Android UI (RecyclerView feed, Compose layouts)  
-  - Tests: UI interactions and navigation  
+- **Gabriel**
+  - Implements: Android UI (RecyclerView feed, Compose layouts)
+  - Tests: UI interactions and navigation
   - Reviews: moderation logic
-- **Sean**  
-  - Implements: user verification (email + token)  
-  - Tests: backend authentication endpoints  
+- **Sean**
+  - Implements: user verification (email + token)
+  - Tests: backend authentication endpoints
   - Reviews: API request handling in app
-- **Matthew**  
-  - Implements: voting and ranking logic  
-  - Tests: feed sorting, local caching, and vote handling  
+- **Matthew**
+  - Implements: voting and ranking logic
+  - Tests: feed sorting, local caching, and vote handling
   - Reviews: post/reply endpoints
-- **Olivia**  
-  - Implements: moderation logic and admin dashboard (mobile view prototype)  
-  - Tests: flagging and auto-hiding content  
+- **Olivia**
+  - Implements: moderation logic and admin dashboard (mobile view prototype)
+  - Tests: flagging and auto-hiding content
   - Reviews: geolocation constraints
 
 ## 4. Key Features and Functional Requirements
 
 ### Core Features
+
 - **Anonymous posting:** Users can share short posts (200 characters).
 - **Replies:** Anonymous responses to posts.
 - **Voting:** Upvote/downvote system for ranking content.
@@ -76,6 +82,7 @@ Deliver a **functional Android prototype** that supports:
 - **Feed sorting:** Ranked by score and recency (decay formula).
 
 ### Functional Requirements
+
 - Backend REST API provides endpoints for CRUD operations, voting, and verification.
 - App uses Retrofit or Volley for API requests.
 - Android Location Services determine user coordinates.
@@ -134,18 +141,20 @@ CREATE TABLE verifications (
 **Hosting (optional):** Render / local Docker container
 
 ### Example API Endpoints
-| Endpoint | Method | Description |
-|----------|--------|-------------|
-| `/api/post` | POST | Create new post |
-| `/api/posts` | GET | Fetch posts near current location |
-| `/api/vote/<id>` | POST | Vote on post |
-| `/api/reply/<post_id>` | POST | Add reply |
-| `/api/verify` | POST | Request email verification token |
-| `/api/confirm/<token>` | GET | Confirm verification |
+
+| Endpoint               | Method | Description                       |
+| ---------------------- | ------ | --------------------------------- |
+| `/api/post`            | POST   | Create new post                   |
+| `/api/posts`           | GET    | Fetch posts near current location |
+| `/api/vote/<id>`       | POST   | Vote on post                      |
+| `/api/reply/<post_id>` | POST   | Add reply                         |
+| `/api/verify`          | POST   | Request email verification token  |
+| `/api/confirm/<token>` | GET    | Confirm verification              |
 
 ## 7. Assumptions and Constraints
 
 ### Assumptions
+
 - **User Base:** Target users have Android devices (API level 26+, Android 8.0 Oreo or newer).
 - **Network Access:** Users maintain stable internet connectivity on campus networks or cellular data.
 - **Email Access:** Students can receive and access email verification tokens within 15 minutes.
@@ -158,6 +167,7 @@ CREATE TABLE verifications (
 ### Constraints
 
 **Technical Constraints**
+
 - **Platform:** Android only. No iOS or web version in MVP scope.
 - **Database:** SQLite for development limits concurrent write operations. Production PostgreSQL migration required for scale.
 - **Location Precision:** GPS accuracy varies indoors. Coordinates rounded to 2 decimals (~1 km precision) for privacy.
@@ -166,6 +176,7 @@ CREATE TABLE verifications (
 - **Authentication:** Email verification only. No OAuth or social login in MVP.
 
 **Resource Constraints**
+
 - **Team Size:** Five developers with varying experience levels.
 - **Timeline:** 4-week development window. No buffer for major scope changes.
 - **Budget:** Zero budget. All services must be free tier (SMTP testing, hosting).
@@ -173,12 +184,14 @@ CREATE TABLE verifications (
 - **Backend Hosting:** Free tier hosting (Render/Docker) limits concurrent users and uptime guarantees.
 
 **Regulatory and Policy Constraints**
+
 - **Privacy Laws:** Must comply with Canadian privacy standards (PIPEDA). No personal data stored beyond hashed identifiers.
 - **University Policy:** Cannot guarantee university approval for campus deployment. App distributed informally for demonstration.
 - **Content Moderation:** No legal team to review flagged content. Automated moderation only.
 - **Age Restrictions:** Assumes all users are 18+ university students.
 
 **Design Constraints**
+
 - **Anonymity Requirement:** Cannot link posts to verified emails. Limits accountability for harassment.
 - **Character Limit:** 200 characters restricts nuanced discussion.
 - **Geofencing:** 10 km radius excludes off-campus students and co-op placements.
@@ -190,70 +203,81 @@ CREATE TABLE verifications (
 ### High-Priority Risks
 
 **Risk 1: Location Permission Denial**
-- **Likelihood:** Medium  
-- **Impact:** Critical (blocks core functionality)  
+
+- **Likelihood:** Medium
+- **Impact:** Critical (blocks core functionality)
 - **Mitigation:** Clear permission rationale dialog. Fallback to last known location with warning banner. Educational onboarding explaining location necessity.
 - **Contingency:** Allow users to manually select campus if permission denied. Less accurate but maintains functionality.
 
 **Risk 2: Email Verification Failures**
-- **Likelihood:** Medium  
-- **Impact:** High (prevents user onboarding)  
+
+- **Likelihood:** Medium
+- **Impact:** High (prevents user onboarding)
 - **Mitigation:** Use reliable SMTP service (Mailtrap for testing, SendGrid free tier for production). Implement retry mechanism with exponential backoff. Test with both uwaterloo.ca and mylaurier.ca domains.
 - **Contingency:** Manual approval process for stuck verifications during testing phase.
 
 **Risk 3: Abuse and Harassment**
-- **Likelihood:** High  
-- **Impact:** High (damages user trust, potential legal issues)  
+
+- **Likelihood:** High
+- **Impact:** High (damages user trust, potential legal issues)
 - **Mitigation:** Implement auto-hide at -5 score and 3 flags. Clear community guidelines. Rate limiting on posts/replies. Hash all identifiers to prevent targeted harassment.
 - **Contingency:** Manual moderation queue. Ability to ban anon_id patterns. Emergency kill switch to disable posting.
 
 **Risk 4: Backend Performance Under Load**
-- **Likelihood:** Medium  
-- **Impact:** High (poor user experience)  
+
+- **Likelihood:** Medium
+- **Impact:** High (poor user experience)
 - **Mitigation:** Load testing with Locust (100 concurrent users). Database indexing on latitude/longitude and created_at. Implement caching for feed requests.
 - **Contingency:** Rate limiting at API gateway. Pagination to reduce payload size. Fallback to cached data.
 
 ### Medium-Priority Risks
 
 **Risk 5: GPS Spoofing**
-- **Likelihood:** Low  
-- **Impact:** Medium (allows non-campus users)  
+
+- **Likelihood:** Low
+- **Impact:** Medium (allows non-campus users)
 - **Mitigation:** Cross-reference with IP geolocation. Require sustained location within radius. Flag suspicious patterns.
 - **Contingency:** Manual review of flagged accounts. IP-based blocking for repeat offenders.
 
 **Risk 6: Team Member Unavailability**
-- **Likelihood:** Medium  
-- **Impact:** Medium (delays sprint delivery)  
+
+- **Likelihood:** Medium
+- **Impact:** Medium (delays sprint delivery)
 - **Mitigation:** Cross-training on critical features. Pair programming sessions. Clear documentation. Bi-weekly stand-ups.
 - **Contingency:** Reassign tasks to available team members. Defer P1/P2 features to maintain P0 completion.
 
 **Risk 7: Database Migration Issues**
-- **Likelihood:** Low  
-- **Impact:** Medium (data loss risk)  
+
+- **Likelihood:** Low
+- **Impact:** Medium (data loss risk)
 - **Mitigation:** Test migration scripts on sample data. Use SQLAlchemy migrations. Version control for schema changes.
 - **Contingency:** Rollback scripts prepared. Export/import utilities. Keep SQLite as development fallback.
 
 **Risk 8: Android Fragmentation**
-- **Likelihood:** Medium  
-- **Impact:** Low (inconsistent UI/behavior)  
+
+- **Likelihood:** Medium
+- **Impact:** Low (inconsistent UI/behavior)
 - **Mitigation:** Target API 26+ (covers 95%+ devices). Test on multiple screen sizes and Android versions. Use Material 3 components.
 - **Contingency:** Device-specific bug tracker. Warn users of unsupported features on older devices.
 
 ### Low-Priority Risks
 
 **Risk 9: Scope Creep**
-- **Likelihood:** Medium  
-- **Impact:** Low (delays, burnout)  
+
+- **Likelihood:** Medium
+- **Impact:** Low (delays, burnout)
 - **Mitigation:** Strict adherence to MVP scope. P0 features only. Product owner approves all changes.
 - **Contingency:** Park new features in backlog. Sprint retrospectives to realign expectations.
 
 **Risk 10: Third-Party Service Downtime**
-- **Likelihood:** Low  
-- **Impact:** Low (temporary disruption)  
+
+- **Likelihood:** Low
+- **Impact:** Low (temporary disruption)
 - **Mitigation:** Use reliable free-tier services. Monitor status pages. Implement retry logic.
 - **Contingency:** Queue email verifications. Display service status to users.
 
 ### Risk Response Strategies
+
 - **Weekly risk reviews** in sprint planning
 - **Risk register** maintained in project documentation
 - **Escalation path:** Team lead â†' Product Owner for critical issues
@@ -262,6 +286,7 @@ CREATE TABLE verifications (
 ## 9. Testing and Validation Plan
 
 **Testing Approach**
+
 - **Unit tests:** Backend post, vote, and location logic; Android view models.
 - **Integration tests:** API calls and JSON parsing from app to backend.
 - **UI tests:** Espresso tests for feed display and navigation.
@@ -270,6 +295,7 @@ CREATE TABLE verifications (
 - **Verification tests:** Token expiry, invalid domains, and confirmation.
 
 **Example Test Cases**
+
 - Unverified user tries to post â†’ 401 Unauthorized.
 - Verified user posts â†’ visible in feed.
 - Laurier user cannot see Waterloo posts.
@@ -281,6 +307,7 @@ CREATE TABLE verifications (
 ## 8. Development Workflow and Branching
 
 **Repository Workflow**
+
 1. Create main issue â€œCampusYap Mobile MVP.â€
 2. Branch hierarchy:
    - `feature/android-ui`
@@ -293,6 +320,7 @@ CREATE TABLE verifications (
 5. Merge approved changes into `develop`, then `main` after testing.
 
 **Code Standards**
+
 - Kotlin: follow Jetpack Compose best practices and Kotlin style guide.
 - Python: follow PEP8.
 - All commits reference relevant issue IDs.
@@ -302,6 +330,7 @@ CREATE TABLE verifications (
 ## 11. Acceptance Criteria
 
 **Functional Acceptance**
+
 - Fully functional **Android app** with verified login and geolocation-based feed.
 - Posts, replies, and votes update in real-time or via polling.
 - All backend endpoints and app modules tested and documented.
@@ -309,6 +338,7 @@ CREATE TABLE verifications (
 - Prototype deployable locally or connected to hosted backend.
 
 **Quality Acceptance**
+
 - Backend test coverage ≥ 80% for all endpoints.
 - Android unit tests cover all ViewModels and data layer logic.
 - Zero critical or high-severity bugs at release.
@@ -316,6 +346,7 @@ CREATE TABLE verifications (
 - All P0 user stories completed and demo-ready.
 
 **Documentation Acceptance**
+
 - README provides complete setup instructions for both backend and Android.
 - API documentation includes request/response examples for all endpoints.
 - Architecture diagram shows component relationships.
@@ -328,8 +359,8 @@ CREATE TABLE verifications (
 This charter requires approval from:
 
 **Approver:** d3feng  
-**Date:** _______________  
-**Signature:** _______________
+**Date:** **\*\***\_\_\_**\*\***  
+**Signature:** **\*\***\_\_\_**\*\***
 
 **Development Team Member:** Qinkai  
 **Date:** 11/10/2025  
@@ -339,19 +370,20 @@ This charter requires approval from:
 **Date:** 11/25/2025
 **Signature:** Sean Yang
 
-**Development Team Member:**   
-**Date:** 
-**Signature:** 
+**Development Team Member:** Gabriel
+**Date:** 11/10/25
+**Signature:** GY
 
-**Development Team Member:**   
-**Date:** 
-**Signature:** 
+**Development Team Member:**  
+**Date:**
+**Signature:**
 
-**Development Team Member:** 
-**Date:** 
-**Signature:** 
+**Development Team Member:**
+**Date:**
+**Signature:**
 
 **Approval Conditions**
+
 - All sections reviewed and accepted without modifications.
 - Team confirms commitment to scope, timeline, and deliverables.
 - Assumptions and constraints acknowledged by all stakeholders.
@@ -359,6 +391,7 @@ This charter requires approval from:
 
 **Change Control**
 Any modifications to scope, objectives, or success criteria after signoff require:
+
 1. Written change request submitted to Product Owner
 2. Impact assessment (timeline, resources, risks)
 3. Team vote (majority approval required)
@@ -373,10 +406,10 @@ Any modifications to scope, objectives, or success criteria after signoff requir
 - **Moderation:** Posts hidden (not deleted) once score â‰¤ -5 or flagged by users.
 - **Ranking formula:**  
   `score = upvotes - downvotes - 0.1 * hours_since_post`.
-- **Security:**  
-  - Tokens hashed before insertion.  
+- **Security:**
+  - Tokens hashed before insertion.
   - Location queries rounded to 2 decimal places for privacy.
-- **UI Guidelines:**  
-  - Clean, minimal feed layout with Material 3 components.  
-  - Tabbed navigation for Top, New, and My Posts.  
+- **UI Guidelines:**
+  - Clean, minimal feed layout with Material 3 components.
+  - Tabbed navigation for Top, New, and My Posts.
   - Consistent color palette optimized for readability in light/dark mode.
