@@ -90,7 +90,7 @@ Deliver a **functional Android prototype** that supports:
 
 ```sql
 CREATE TABLE posts (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  id INTEGER PRIMARY KEY AUTO_INCREMENT,
   anon_id TEXT NOT NULL,
   content TEXT NOT NULL CHECK(length(content) <= 200),
   latitude REAL,
@@ -105,7 +105,7 @@ CREATE TABLE posts (
 
 ```sql
 CREATE TABLE replies (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  id INTEGER PRIMARY KEY AUTO_INCREMENT,
   post_id INTEGER REFERENCES posts(id) ON DELETE CASCADE,
   anon_id TEXT NOT NULL,
   content TEXT NOT NULL CHECK(length(content) <= 200),
@@ -117,10 +117,12 @@ CREATE TABLE replies (
 
 ```sql
 CREATE TABLE verifications (
-  email TEXT PRIMARY KEY,
+  device TEXT PRIMARY KEY,
+  email TEXT NOT NULL,
   token TEXT,
   verified BOOLEAN DEFAULT 0,
-  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  expires_at TIMESTAMP DEFAULT (CURRENT_TIMESTAMP + INTERVAL 15 MINUTE)
 );
 ```
 
