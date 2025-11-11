@@ -339,9 +339,9 @@ This charter requires approval from:
 **Date:** 11/25/2025
 **Signature:** Sean Yang
 
-**Development Team Member:**   
-**Date:** 
-**Signature:** 
+**Development Team Member:** Matthew
+**Date:** 11/11/2025
+**Signature:** Matthew Yang
 
 **Development Team Member:**   
 **Date:** 
