@@ -1,6 +1,6 @@
 from flask import Flask
-from src.config import Config
-from src.models import db
+from .config import Config
+from .models import db
 
 def create_app():
     app = Flask(__name__)
@@ -11,7 +11,7 @@ def create_app():
 
     with app.app_context():
         # Import routes here to avoid circular imports
-        from src.routes import init_routes
+        from .routes import init_routes
         init_routes(app)
 
         # Create database tables if they don't exist
