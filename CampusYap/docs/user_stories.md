@@ -30,7 +30,7 @@ User stories for CampusYap MVP organized across 4 one-week sprints. Each story i
 
 **Story Points:** 2  
 **Priority:** P0  
-**Assignee:** Qinkai
+**Assignee:** Gabriel
 
 **Acceptance Criteria:**
 - [ ] Repository created with README, .gitignore, and license
@@ -53,7 +53,7 @@ User stories for CampusYap MVP organized across 4 one-week sprints. Each story i
 
 **Story Points:** 3  
 **Priority:** P0  
-**Assignee:** Gabriel
+**Assignee:** Qinkai
 
 **Acceptance Criteria:**
 - [ ] SQLite database initialization script created
@@ -263,7 +263,7 @@ User stories for CampusYap MVP organized across 4 one-week sprints. Each story i
 
 **Story Points:** 3  
 **Priority:** P1  
-**Assignee:** Qinkai
+**Assignee:** Gabriel
 
 **Acceptance Criteria:**
 - [ ] Tapping post in feed navigates to detail screen
@@ -278,7 +278,30 @@ User stories for CampusYap MVP organized across 4 one-week sprints. Each story i
 
 ---
 
-**Sprint 2 Total:** 17 points (can defer US-2.5 if needed)
+### US-2.6: Backend: Feed sorting and indexing support
+**As a** backend developer  
+**I want** to add server-side sorting options and indexes to the feed endpoint  
+**So that** the app can switch between Hot/New/Top efficiently
+
+**Story Points:** 3  
+**Priority:** P1  
+**Assignee:** Qinkai
+
+**Acceptance Criteria:**
+- [ ] GET `/api/posts` accepts `?sort=hot|new|top` and defaults to `hot`
+- [ ] `hot`: sorts by `rank_score DESC`; `new`: `created_at DESC`; `top`: `score DESC`
+- [ ] Pagination continues to work with `limit` and `offset`
+- [ ] Suitable DB indexes added to support sorts and common filters (e.g., created_at, score)
+- [ ] Unit tests verify ordering for each sort mode
+
+**Technical Notes:**
+- Expose sort param behind validation; fallback to `hot` on invalid input
+- Create indexes with SQLite `CREATE INDEX IF NOT EXISTS` statements
+- Keep rank calculation consistent with existing logic
+
+---
+
+**Sprint 2 Total:** 20 points (US-2.6 is P1 and can be deferred)
 
 ---
 
@@ -395,7 +418,7 @@ User stories for CampusYap MVP organized across 4 one-week sprints. Each story i
 
 **Story Points:** 3  
 **Priority:** P1  
-**Assignee:** Qinkai
+**Assignee:** Gabriel
 
 **Acceptance Criteria:**
 - [ ] "Reply" button in post detail screen
@@ -410,7 +433,28 @@ User stories for CampusYap MVP organized across 4 one-week sprints. Each story i
 
 ---
 
-**Sprint 3 Total:** 19 points (can defer US-3.5 if needed)
+### US-3.6: Backend: Rate limiting enforcement
+**As a** backend developer  
+**I want** to enforce per-anon_id rate limits on posts and replies  
+**So that** we reduce spam and align with product constraints
+
+**Story Points:** 3  
+**Priority:** P0  
+**Assignee:** Qinkai
+
+**Acceptance Criteria:**
+- [ ] Enforce `max 10 posts/hour` per anon_id for `/api/post`
+- [ ] Enforce `max 20 replies/hour` per anon_id for `/api/reply/<post_id>`
+- [ ] Return 429 Too Many Requests when limits exceeded (with retry-after header)
+- [ ] Unit tests cover within-limit, at-limit, and over-limit scenarios
+
+**Technical Notes:**
+- Use DB counters with time window or a simple rolling window in SQL
+- Consider indexed timestamps to keep queries fast; add indexes if needed
+
+---
+
+**Sprint 3 Total:** 22 points (US-3.6 is P0 to meet moderation goals)
 
 ---
 
@@ -449,7 +493,7 @@ User stories for CampusYap MVP organized across 4 one-week sprints. Each story i
 
 **Story Points:** 2  
 **Priority:** P1  
-**Assignee:** Olivia
+**Assignee:** Gabriel
 
 **Acceptance Criteria:**
 - [ ] Long-press on post shows context menu with "Report" option
@@ -483,7 +527,7 @@ User stories for CampusYap MVP organized across 4 one-week sprints. Each story i
 - [ ] UI tests for tab switching
 
 **Technical Notes:**
-- Backend already supports sorting; pass `?sort=hot|new|top` query param
+- Backend supports sorting via US-2.6; pass `?sort=hot|new|top` query param
 
 ---
 
@@ -581,7 +625,28 @@ User stories for CampusYap MVP organized across 4 one-week sprints. Each story i
 
 ---
 
-**Sprint 4 Total:** 20 points (can defer US-4.4 and US-4.6 polish tasks)
+### US-4.8: Backend Performance & Geofence Tuning
+**As a** backend developer  
+**I want** to optimize query performance and validate geofence distance accuracy  
+**So that** the feed remains responsive under expected load
+
+**Story Points:** 3  
+**Priority:** P1  
+**Assignee:** Qinkai
+
+**Acceptance Criteria:**
+- [ ] Add or verify indexes on latitude, longitude, created_at, score where needed
+- [ ] Benchmark feed query with 5k mock posts (<300ms target on dev machine)
+- [ ] Validate Haversine distance accuracy against test coordinate pairs
+- [ ] Document performance findings in `/docs/test_report.md`
+
+**Technical Notes:**
+- Use EXPLAIN QUERY PLAN for SQLite diagnostics
+- Consider precomputing rank_score if heavy recalculation observed
+
+---
+
+**Sprint 4 Total:** 23 points (can defer P1 items: US-4.3, US-4.6, US-4.8 to reach target capacity)
 
 ---
 
@@ -629,10 +694,10 @@ Expand to other universities
 | Sprint | Theme | Points | Stories |
 |--------|-------|--------|---------|
 | Sprint 1 | Backend Foundation | 20 | 5 stories (US-1.1 to US-1.5) |
-| Sprint 2 | Android UI & Feed | 17 | 5 stories (US-2.1 to US-2.5) |
-| Sprint 3 | Interactions (Vote, Post, Reply) | 19 | 5 stories (US-3.1 to US-3.5) |
-| Sprint 4 | Moderation & Testing | 20 | 7 stories (US-4.1 to US-4.7) |
-| **Total** | **MVP Complete** | **76** | **22 stories** |
+| Sprint 2 | Android UI & Feed | 20 | 6 stories (US-2.1 to US-2.6) |
+| Sprint 3 | Interactions (Vote, Post, Reply) | 22 | 6 stories (US-3.1 to US-3.6) |
+| Sprint 4 | Moderation & Testing | 23 | 8 stories (US-4.1 to US-4.8) |
+| **Total** | **MVP Complete** | **85** | **26 stories** |
 
 **Notes:**
 - Slightly over typical capacity (60-65 points for 5-person team)
