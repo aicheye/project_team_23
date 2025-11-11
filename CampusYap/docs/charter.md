@@ -378,9 +378,9 @@ This charter requires approval from:
 **Date:** 11/11/2025
 **Signature:** Matthew Yang
 
-**Development Team Member:**
-**Date:**
-**Signature:**
+**Development Team Member:** Olivia
+**Date:** 11/11/2025
+**Signature:** Olivia Yi
 
 **Approval Conditions**
 
