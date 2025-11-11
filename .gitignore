@@ -55,3 +55,4 @@ celerybeat-schedule
 # others
 *.bak
 *.tmp
+local.properties
