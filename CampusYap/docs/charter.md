@@ -327,13 +327,29 @@ CREATE TABLE verifications (
 
 This charter requires approval from:
 
-**Product Owner / Course Instructor:** d3feng  
+**Approver:** d3feng  
 **Date:** _______________  
 **Signature:** _______________
 
-**Development Team Lead:** Qinkai  
-**Date:** _______________  
-**Signature:** _______________
+**Development Team Member:** Qinkai  
+**Date:** 11/10/2025  
+**Signature:** Q1
+
+**Development Team Member:**   
+**Date:** 
+**Signature:**
+
+**Development Team Member:**   
+**Date:** 
+**Signature:** 
+
+**Development Team Member:**   
+**Date:** 
+**Signature:** 
+
+**Development Team Member:** 
+**Date:** 
+**Signature:** 
 
 **Approval Conditions**
 - All sections reviewed and accepted without modifications.
@@ -348,12 +364,6 @@ Any modifications to scope, objectives, or success criteria after signoff requir
 3. Team vote (majority approval required)
 4. Product Owner final approval
 5. Updated charter versioning
-
-**Version History**
-| Version | Date | Author | Changes |
-|---------|------|--------|---------|
-| 1.0 | TBD | Team | Initial draft |
-| 1.1 | TBD | Team | Added Assumptions, Constraints, Risk Management, and Signoff sections |
 
 ---
 
