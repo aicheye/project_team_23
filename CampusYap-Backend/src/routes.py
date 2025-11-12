@@ -62,8 +62,8 @@ def init_routes(app):
                 return jsonify({'error': result}), 403
             return jsonify({'error': result}), 400
 
-        # result is the session token
-        return jsonify({'session_token': result}), 200
+        # confirm successful
+        return jsonify({'verified': True}), 200
 
     @app.route('/api/verify/<device>', methods=['GET'])
     def api_check_verification(device):
