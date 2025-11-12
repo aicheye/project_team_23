@@ -102,7 +102,7 @@ def create_verification_record(device: str, email: str) -> str:
     return token
 
 
-def confirm_token_and_create_session(token_plain: str):
+def confirm_token(token_plain: str):
     """Validate the provided token (plain), mark email verified and return a session token string.
 
     Returns (success: bool, message_or_session_token: str)
@@ -120,9 +120,15 @@ def confirm_token_and_create_session(token_plain: str):
     verification.verified = True
     db.session.commit()
 
-    # create a session token to return (simple opaque token for MVP)
-    session_token = secrets.token_urlsafe(32)
-    return True, session_token
+    return True
+
+
+def verify_device_email(device: str):
+    """Check if the device has a verified email."""
+    verification = Verification.query.get(device)
+    if not verification:
+        return False
+    return verification.verified
 
 
 # --- Add Other Services Below ---
