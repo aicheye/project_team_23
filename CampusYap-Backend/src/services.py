@@ -113,6 +113,7 @@ def confirm_token(token_plain: str) -> tuple[bool, str]:
 
     # mark verified
     verification.verified = True
+    verification.token = None  # Invalidate token
     db.session.commit()
 
     return True, str(verification.device_id)  # Using device as session token for simplicity
