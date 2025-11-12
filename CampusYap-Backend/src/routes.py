@@ -155,6 +155,7 @@ def init_routes(app):
         """
         Create a new post
         Body: {
+            "device_id": "device HHID"
             "anon_id": "hashed_uuid",
             "content": "Post content",
             "latitude": 43.4723,
@@ -165,10 +166,15 @@ def init_routes(app):
         data = request.get_json()
 
         # Validate required fields
-        required_fields = ['anon_id', 'content', 'latitude', 'longitude']
+        required_fields = ['device_id', 'anon_id', 'content', 'latitude', 'longitude']
         for field in required_fields:
             if field not in data:
                 return jsonify({"error": f"Missing required field: {field}"}), 400
+
+        device_id = data['device_id']
+        verified, _ = is_email_verified(device_id)
+        if not verified:
+            return jsonify({"error": "Device email not verified"}), 403
 
         anon_id = data['anon_id']
         content = data['content'].strip()
@@ -209,13 +215,24 @@ def init_routes(app):
     def get_posts():
         """
         Get posts near user location
-        Query params:
-            - lat: user latitude (required)
-            - lon: user longitude (required)
-            - sort: 'hot', 'new', or 'top' (default: 'hot')
-            - limit: number of posts (default: 20)
-            - offset: pagination offset (default: 0)
+        Body: {
+            "device_id": device HHID (required)
+            "lat": user latitude (required)
+            "lon": user longitude (required)
+            "sort": "hot", "new", or "top" (default: "hot")
+            "limit": number of posts (default: 20)
+            "offset": pagination offset (default: 0)
+        }
         """
+        # Validate device email verification
+        device_id = request.args.get('device_id')
+        if not device_id:
+            return jsonify({"error": "Missing device parameter"}), 400
+
+        verified, _ = is_email_verified(device_id)
+        if not verified:
+            return jsonify({"error": "Device email not verified"}), 403
+
         # Get query parameters
         try:
             lat = float(request.args.get('lat'))
@@ -301,14 +318,21 @@ def init_routes(app):
         """
         Create a reply to a post
         Body: {
+            "device_id": "device HHID",
             "anon_id": "hashed_uuid",
             "content": "Reply content"
         }
         """
         data = request.get_json()
+        
+        if not data or 'device_id' not in data or 'anon_id' not in data or 'content' not in data:
+            return jsonify({"error": "Missing device_id, anon_id, or content"}), 400
 
-        if not data or 'anon_id' not in data or 'content' not in data:
-            return jsonify({"error": "Missing anon_id or content"}), 400
+        device_id = data['device_id']
+        verified, _ = is_email_verified(device_id)
+        if not verified:
+            return jsonify({"error": "Device email not verified"}), 403
+
 
         anon_id = data['anon_id']
         content = data['content'].strip()
@@ -368,14 +392,20 @@ def init_routes(app):
         """
         Vote on a post
         Body: {
+            "device_id": "device HHID",
             "anon_id": "hashed_uuid",
             "vote_type": true/false  (true = upvote, false = downvote)
         }
         """
         data = request.get_json()
+        
+        if not data or 'device_id' not in data or 'anon_id' not in data or 'vote_type' not in data:
+            return jsonify({"error": "Missing device_id, anon_id, or vote_type"}), 400
 
-        if not data or 'anon_id' not in data or 'vote_type' not in data:
-            return jsonify({"error": "Missing anon_id or vote_type"}), 400
+        device_id = data['device_id']
+        verified, _ = is_email_verified(device_id)
+        if not verified:
+            return jsonify({"error": "Device email not verified"}), 403
 
         anon_id = data['anon_id']
         vote_type = data['vote_type']
@@ -409,14 +439,20 @@ def init_routes(app):
         """
         Flag a post for moderation
         Body: {
+            "device_id": "device HHID",
             "anon_id": "hashed_uuid",
             "reason": "spam|indecency|illegal|other"
         }
         """
         data = request.get_json()
-
-        if not data or 'anon_id' not in data or 'reason' not in data:
+        
+        if not data or 'device_id' not in data or 'anon_id' not in data or 'reason' not in data:
             return jsonify({"error": "Missing anon_id or reason"}), 400
+
+        device_id = data['device_id']
+        verified, _ = is_email_verified(device_id)
+        if not verified:
+            return jsonify({"error": "Device email not verified"}), 403
 
         anon_id = data['anon_id']
         reason = data['reason']
