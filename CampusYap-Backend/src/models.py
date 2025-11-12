@@ -1,5 +1,6 @@
 from flask_sqlalchemy import SQLAlchemy
 from datetime import datetime, timezone
+import uuid
 from sqlalchemy import CheckConstraint, UniqueConstraint, Index, event
 
 # Initialize the database connector
@@ -58,7 +59,7 @@ class Verification(db.Model):
 class Post(db.Model):
     __tablename__ = 'posts'
 
-    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    id = db.Column(db.Uuid, primary_key=True, default=uuid.uuid4, nullable=False)
     anon_id = db.Column(db.String(64), nullable=False) # Hashed HHID
     content = db.Column(db.Text, nullable=False)
     latitude = db.Column(db.Float, nullable=True) # round to 2 dp
@@ -104,8 +105,8 @@ class Post(db.Model):
 class Reply(db.Model):
     __tablename__ = 'replies'
 
-    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
-    post_id = db.Column(db.Integer, db.ForeignKey('posts.id', ondelete='CASCADE'), nullable=False)
+    id = db.Column(db.Uuid, primary_key=True, default=uuid.uuid4, nullable=False)
+    post_id = db.Column(db.Uuid, db.ForeignKey('posts.id', ondelete='CASCADE'), nullable=False)
     anon_id = db.Column(db.String(64), nullable=False) # Hashed UUID
     content = db.Column(db.Text, nullable=False)
     created_at = db.Column(db.DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False)
@@ -124,8 +125,8 @@ class Reply(db.Model):
 class Vote(db.Model):
     __tablename__ = 'votes'
 
-    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
-    post_id = db.Column(db.Integer, db.ForeignKey('posts.id', ondelete='CASCADE'), nullable=False)
+    id = db.Column(db.Uuid, primary_key=True, default=uuid.uuid4, nullable=False)
+    post_id = db.Column(db.Uuid, db.ForeignKey('posts.id', ondelete='CASCADE'), nullable=False)
     anon_id = db.Column(db.String(64), nullable=False) # Hashed UUID
     vote_type = db.Column(db.Boolean, nullable=False)
     created_at = db.Column(db.DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False)
@@ -146,8 +147,8 @@ class Vote(db.Model):
 class Flag(db.Model):
     __tablename__ = 'flags'
     
-    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
-    post_id = db.Column(db.Integer, db.ForeignKey('posts.id', ondelete='CASCADE'), nullable=False)
+    id = db.Column(db.Uuid, primary_key=True, default=uuid.uuid4, nullable=False)
+    post_id = db.Column(db.Uuid, db.ForeignKey('posts.id', ondelete='CASCADE'), nullable=False)
     anon_id = db.Column(db.String(64), nullable=False)  # Hashed UUID
     reason = db.Column(db.String(50), nullable=True)
     created_at = db.Column(db.DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False)

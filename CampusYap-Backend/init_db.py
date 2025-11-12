@@ -61,6 +61,11 @@ def seed_test_data():
             device2 = hash_id("device-uuid-2")
             device3 = hash_id("device-uuid-3")
 
+            # Sample user IDs (hashed)
+            user1 = hash_id("uuid-1")
+            user2 = hash_id("uuid-2")
+            user3 = hash_id("uuid-3")
+
             # ========== SEED VERIFICATIONS ==========
             print("\n📧 Seeding verifications...")
             verifications_data = [
@@ -99,7 +104,7 @@ def seed_test_data():
 
             posts_data = [
                 {
-                    "anon_id": device1,
+                    "anon_id": user1,
                     "content": "Anyone know when the DC library closes today?",
                     "latitude": 43.47,
                     "longitude": -80.54,
@@ -107,7 +112,7 @@ def seed_test_data():
                     "created_at": datetime.now(timezone.utc) - timedelta(hours=2)
                 },
                 {
-                    "anon_id": device2,
+                    "anon_id": user2,
                     "content": "Just saw a goose chase someone near SLC... stay safe out there",
                     "latitude": 43.47,
                     "longitude": -80.55,
@@ -115,7 +120,7 @@ def seed_test_data():
                     "created_at": datetime.now(timezone.utc) - timedelta(hours=1)
                 },
                 {
-                    "anon_id": device3,
+                    "anon_id": user3,
                     "content": "Is the Tim Hortons line always this long?? 😭",
                     "latitude": 43.47,
                     "longitude": -80.53,
@@ -123,7 +128,7 @@ def seed_test_data():
                     "created_at": datetime.now(timezone.utc) - timedelta(minutes=30)
                 },
                 {
-                    "anon_id": device1,
+                    "anon_id": user1,
                     "content": "Looking for study partners for CS 246. DM me!",
                     "latitude": 43.47,
                     "longitude": -80.54,
@@ -131,7 +136,7 @@ def seed_test_data():
                     "created_at": datetime.now(timezone.utc) - timedelta(hours=5)
                 },
                 {
-                    "anon_id": device2,
+                    "anon_id": user2,
                     "content": "Free pizza in MC 3003 right now!",
                     "latitude": 43.47,
                     "longitude": -80.54,
@@ -152,22 +157,22 @@ def seed_test_data():
             # ========== SEED REPLIES ==========
             print("\n💬 Seeding replies...")
             replies_data = [
-                {"post_id": posts[0].id, "anon_id": device2, "content": "I think it closes at 11 PM on weekdays"},
-                {"post_id": posts[0].id, "anon_id": device3,
+                {"post_id": posts[0].id, "anon_id": user2, "content": "I think it closes at 11 PM on weekdays"},
+                {"post_id": posts[0].id, "anon_id": user3,
                  "content": "Check the library website, hours change during exams"},
 
-                {"post_id": posts[1].id, "anon_id": device1, "content": "LMAO classic Waterloo experience"},
-                {"post_id": posts[1].id, "anon_id": device3, "content": "The geese run this campus fr"},
+                {"post_id": posts[1].id, "anon_id": user1, "content": "LMAO classic Waterloo experience"},
+                {"post_id": posts[1].id, "anon_id": user3, "content": "The geese run this campus fr"},
 
-                {"post_id": posts[2].id, "anon_id": device1, "content": "Always. Go to the one in SLC instead"},
-                {"post_id": posts[2].id, "anon_id": device2,
+                {"post_id": posts[2].id, "anon_id": user1, "content": "Always. Go to the one in SLC instead"},
+                {"post_id": posts[2].id, "anon_id": user2,
                  "content": "Or just skip coffee and cry in the library like the rest of us"},
 
-                {"post_id": posts[3].id, "anon_id": device2, "content": "I'm down! What topics are you struggling with?"},
-                {"post_id": posts[3].id, "anon_id": device3, "content": "Check the class Discord server too"},
+                {"post_id": posts[3].id, "anon_id": user2, "content": "I'm down! What topics are you struggling with?"},
+                {"post_id": posts[3].id, "anon_id": user3, "content": "Check the class Discord server too"},
 
-                {"post_id": posts[4].id, "anon_id": device1, "content": "On my way!! 🏃"},
-                {"post_id": posts[4].id, "anon_id": device3, "content": "Which club is giving out pizza?"},
+                {"post_id": posts[4].id, "anon_id": user1, "content": "On my way!! 🏃"},
+                {"post_id": posts[4].id, "anon_id": user3, "content": "Which club is giving out pizza?"},
             ]
 
             for reply_data in replies_data:
@@ -180,11 +185,11 @@ def seed_test_data():
             # ========== SEED VOTES ==========
             print("\n👍 Seeding votes...")
             votes_data = [
-                {"post_id": posts[0].id, "anon_id": device2, "vote_type": 1},
-                {"post_id": posts[0].id, "anon_id": device3, "vote_type": 1},
-                {"post_id": posts[1].id, "anon_id": device1, "vote_type": 1},
-                {"post_id": posts[1].id, "anon_id": device3, "vote_type": 1},
-                {"post_id": posts[2].id, "anon_id": device1, "vote_type": 0},
+                {"post_id": posts[0].id, "anon_id": user2, "vote_type": 1},
+                {"post_id": posts[0].id, "anon_id": user3, "vote_type": 1},
+                {"post_id": posts[1].id, "anon_id": user1, "vote_type": 1},
+                {"post_id": posts[1].id, "anon_id": user3, "vote_type": 1},
+                {"post_id": posts[2].id, "anon_id": user1, "vote_type": 0},
             ]
 
             for vote_data in votes_data:
@@ -198,8 +203,8 @@ def seed_test_data():
             print("\n🚩 Seeding flags...")
 
             flags_data = [
-                {"post_id": posts[2].id, "anon_id": device2},
-                {"post_id": posts[3].id, "anon_id": device3},
+                {"post_id": posts[2].id, "anon_id": user2},
+                {"post_id": posts[3].id, "anon_id": user3},
             ]
 
             for flag_data in flags_data:
