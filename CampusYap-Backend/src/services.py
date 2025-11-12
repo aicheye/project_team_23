@@ -1,4 +1,4 @@
-from .models import db, ExampleModel, Verification
+from .models import db, ExampleModel, Verifications
 from datetime import datetime, timedelta, UTC
 import secrets
 import hashlib
@@ -43,7 +43,7 @@ def send_verification_email(email: str, token: str) -> None:
     app = current_app._get_current_object()
 
     client = mailtrap.MailtrapClient(
-        token=app.config.get("MAILTRAP_API_TOKEN"),
+        token=app.config.get("MAILTRAP_API_KEY"),
         sandbox=app.config.get("MAILTRAP_SANDBOX")
     )
 
@@ -83,18 +83,19 @@ def create_verification_record(device: str, email: str) -> str:
     # Upsert behavior: try to find existing by device or email
     verification = None
     if device:
-        verification = Verification.query.get(device)
+        verification = Verifications.query.get(device)
     if not verification:
-        verification = Verification.query.filter_by(email=email).first()
+        verification = Verifications.query.filter_by(email=email).first()
 
     if verification:
+        verification.device = device
         verification.email = email
         verification.token = token_hash
         verification.verified = False
         verification.created_at = datetime.now(UTC)
         verification.expires_at = expires_at
     else:
-        verification = Verification(device=device, email=email, token=token_hash,
+        verification = Verifications(device=device, email=email, token=token_hash,
                                     verified=False, created_at=datetime.now(UTC), expires_at=expires_at)
         db.session.add(verification)
 
@@ -102,7 +103,7 @@ def create_verification_record(device: str, email: str) -> str:
     return token
 
 
-def confirm_token(token_plain: str):
+def confirm_token(token_plain: str) -> tuple[bool, str]:
     """Validate the provided token (plain), mark email verified and return a session token string.
 
     Returns (success: bool, message_or_session_token: str)
@@ -110,22 +111,25 @@ def confirm_token(token_plain: str):
     token_hash = _hash_token(token_plain)
     now = datetime.now(UTC)
 
-    verification = Verification.query.filter_by(token=token_hash).first()
+    verification = Verifications.query.filter_by(token=token_hash).first()
     if not verification:
         return False, 'Invalid token'
-    if verification.expires_at and verification.expires_at < now:
+
+    expires_at = verification.expires_at
+    expires_at = expires_at.replace(tzinfo=UTC) if expires_at.tzinfo is None else expires_at
+    if verification.expires_at and expires_at < now:
         return False, 'Token expired'
 
     # mark verified
     verification.verified = True
     db.session.commit()
 
-    return True
+    return True, str(verification.device)  # Using device as session token for simplicity
 
 
 def verify_device_email(device: str):
     """Check if the device has a verified email."""
-    verification = Verification.query.get(device)
+    verification = Verifications.query.get(device)
     if not verification:
         return False
     return verification.verified
