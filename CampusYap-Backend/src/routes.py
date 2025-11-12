@@ -1,4 +1,4 @@
-from flask import request, jsonify
+from flask import request, jsonify, current_app
 from sqlalchemy import text
 from .services import (
     create_verification_record,
@@ -172,7 +172,7 @@ def init_routes(app):
                 return jsonify({"error": f"Missing required field: {field}"}), 400
 
         device_id = data['device_id']
-        verified, _ = is_email_verified(device_id)
+        verified, _ = verify_device_email(device_id)
         if not verified:
             return jsonify({"error": "Device email not verified"}), 403
 
@@ -229,7 +229,7 @@ def init_routes(app):
         if not device_id:
             return jsonify({"error": "Missing device parameter"}), 400
 
-        verified, _ = is_email_verified(device_id)
+        verified, _ = verify_device_email(device_id)
         if not verified:
             return jsonify({"error": "Device email not verified"}), 403
 
@@ -324,15 +324,14 @@ def init_routes(app):
         }
         """
         data = request.get_json()
-        
+
         if not data or 'device_id' not in data or 'anon_id' not in data or 'content' not in data:
             return jsonify({"error": "Missing device_id, anon_id, or content"}), 400
 
         device_id = data['device_id']
-        verified, _ = is_email_verified(device_id)
+        verified, _ = verify_device_email(device_id)
         if not verified:
             return jsonify({"error": "Device email not verified"}), 403
-
 
         anon_id = data['anon_id']
         content = data['content'].strip()
@@ -398,12 +397,12 @@ def init_routes(app):
         }
         """
         data = request.get_json()
-        
+
         if not data or 'device_id' not in data or 'anon_id' not in data or 'vote_type' not in data:
             return jsonify({"error": "Missing device_id, anon_id, or vote_type"}), 400
 
         device_id = data['device_id']
-        verified, _ = is_email_verified(device_id)
+        verified, _ = verify_device_email(device_id)
         if not verified:
             return jsonify({"error": "Device email not verified"}), 403
 
@@ -445,12 +444,12 @@ def init_routes(app):
         }
         """
         data = request.get_json()
-        
+
         if not data or 'device_id' not in data or 'anon_id' not in data or 'reason' not in data:
             return jsonify({"error": "Missing anon_id or reason"}), 400
 
         device_id = data['device_id']
-        verified, _ = is_email_verified(device_id)
+        verified, _ = verify_device_email(device_id)
         if not verified:
             return jsonify({"error": "Device email not verified"}), 403
 
