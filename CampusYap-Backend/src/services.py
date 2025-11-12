@@ -316,17 +316,3 @@ def create_flag(post_id, anon_id, reason):
 
     db.session.commit()
     return True
-
-
-# ============================================================================
-# DATABASE INITIALIZATION
-# ============================================================================
-
-def initialize_database():
-    """Create all tables"""
-    db.create_all()
-
-
-def seed_test_data():
-    """Seed database with test data (already in migrations.py)"""
-    pass
