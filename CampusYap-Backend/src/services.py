@@ -1,27 +1,10 @@
-from .models import db, ExampleModel, Verifications
+from .models import db, Verifications
 from datetime import datetime, timedelta, UTC
 import secrets
 import hashlib
 import mailtrap
 from flask import current_app
 
-# --- Example Service ---
-# Contains business logic for the ExampleModel
-
-def create_example(name, value=0):
-    """Creates and saves a new ExampleModel instance."""
-    if not name:
-        raise ValueError("Name cannot be empty")
-
-    new_example = ExampleModel(placeholder_name=name, placeholder_value=value)
-    db.session.add(new_example)
-    db.session.commit()
-    return new_example
-
-
-def get_example_by_id(model_id):
-    """Retrieves an ExampleModel instance by its ID."""
-    return ExampleModel.query.get(model_id)
 
 # --- Verification services ---
 
@@ -32,7 +15,7 @@ def _hash_token(token: str) -> str:
 
 def generate_pin() -> str:
     """Generate a 6-digit numeric token as a zero-padded string."""
-    return f"{secrets.randbelow(10**6):06d}"
+    return f"{secrets.randbelow(10 ** 6):06d}"
 
 
 def send_verification_email(email: str, token: str) -> None:
@@ -96,7 +79,7 @@ def create_verification_record(device: str, email: str) -> str:
         verification.expires_at = expires_at
     else:
         verification = Verifications(device=device, email=email, token=token_hash,
-                                    verified=False, created_at=datetime.now(UTC), expires_at=expires_at)
+                                     verified=False, created_at=datetime.now(UTC), expires_at=expires_at)
         db.session.add(verification)
 
     db.session.commit()
@@ -133,7 +116,6 @@ def verify_device_email(device: str):
     if not verification:
         return False
     return verification.verified
-
 
 # --- Add Other Services Below ---
 # def get_user_by_email(email):
