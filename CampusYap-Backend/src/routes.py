@@ -1,10 +1,9 @@
 from flask import request, jsonify
 from sqlalchemy import text
-from functools import wraps
 from .services import (
     create_verification,
     verify_token,
-    is_email_verified, # This is intentional, all email verification is in sprint 2
+    is_email_verified,
     create_post,
     get_posts_by_location,
     get_post_by_id,

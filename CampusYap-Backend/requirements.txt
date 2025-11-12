@@ -1,3 +1,4 @@
-Flask
-Flask-SQLAlchemy
-PyMySQL
+flask
+flask-sqlalchemy
+pymysql
+flask-cors

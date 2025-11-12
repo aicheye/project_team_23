@@ -33,9 +33,8 @@ class ExampleModel(db.Model):
 
 class Verification(db.Model):
     __tablename__ = 'verifications'
-    device_id = db.Column(db.String(128), primary_key=True, nullable=False) # Device identifier (hashed UUID from Android)
-
-    email = db.Column(db.String(120), nullable=False, index=True)  # Indexed for lookup
+    device_id = db.Column(db.String(64), primary_key=True, nullable=False) # Hashed HHID (SHA-256)
+    email = db.Column(db.String(120), nullable=False, index=True)
     token = db.Column(db.String(64), nullable=True) # SHA-256 key
     verified = db.Column(db.Boolean, default=False, nullable=False)
     created_at = db.Column(db.DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False)
