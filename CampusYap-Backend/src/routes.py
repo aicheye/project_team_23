@@ -17,8 +17,8 @@ from .models import db
 from datetime import datetime, timezone
 import re
 
-
 ALLOWED_DOMAINS = {'uwaterloo.ca', 'mylaurier.ca'}
+
 
 def init_routes(app):
     """Initialize all API routes"""
@@ -169,7 +169,6 @@ def init_routes(app):
         for field in required_fields:
             if field not in data:
                 return jsonify({"error": f"Missing required field: {field}"}), 400
-
 
         anon_id = data['anon_id']
         content = data['content'].strip()

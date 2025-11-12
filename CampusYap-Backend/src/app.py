@@ -3,6 +3,7 @@ from flask_cors import CORS
 from .config import Config, DevelopmentConfig
 from .models import db
 
+
 def create_app():
     """Flask Application Factory"""
     app = Flask(__name__)
@@ -18,21 +19,21 @@ def create_app():
         # Import routes here to avoid circular imports
         from .routes import init_routes
         init_routes(app)
-        
+
         # Create database tables if they don't exist
         try:
             db.create_all()
         except Exception as e:
             print(f"Error creating database: {e}")
-    
+
     # Error handlers
     @app.errorhandler(404)
     def not_found(error):
-        return jsonify({"error" : "Endpoint not found"}), 404
-    
+        return jsonify({"error": "Endpoint not found"}), 404
+
     @app.errorhandler(500)
     def internal_error(error):
         db.session.rollback()
-        return jsonify({"error" : "Internal server error"}), 500
+        return jsonify({"error": "Internal server error"}), 500
 
     return app

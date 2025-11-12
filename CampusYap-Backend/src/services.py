@@ -1,9 +1,9 @@
 from .models import db, Verification, Post, Reply, Vote, Flag
-from datetime import datetime, timezone, timedelta
+from datetime import datetime, UTC, timedelta
 import hashlib
 import secrets
 import mailtrap
-from flask import app
+from flask import current_app
 
 
 # ============================================================================
@@ -14,9 +14,11 @@ def _hash_token(token: str) -> str:
     """Return the SHA-256 hex digest of the token."""
     return hashlib.sha256(token.encode('utf-8')).hexdigest()
 
-def generate_token():
+
+def _generate_token():
     """Generate 6-digit verification token"""
     return ''.join([str(secrets.randbelow(10)) for _ in range(6)])
+
 
 # ============================================================================
 # VERIFICATION SERVICES
@@ -30,8 +32,8 @@ def send_verification_email(email: str, token: str) -> None:
     app = current_app._get_current_object()
 
     client = mailtrap.MailtrapClient(
-        token=app.config.get("MAILTRAP_API_KEY"),
-        sandbox=app.config.get("MAILTRAP_SANDBOX")
+        token=current_app.config.get("MAILTRAP_API_KEY"),
+        sandbox=current_app.config.get("MAILTRAP_SANDBOX")
     )
 
     mail_from = app.config.get('MAIL_FROM')
@@ -64,7 +66,7 @@ def create_verification_record(device_id: str, email: str) -> str:
     """
     device_id_hash = _hash_token(device_id)
 
-    token = generate_pin()
+    token = _generate_token()
     token_hash = _hash_token(token)
     expire_minutes = int(current_app.config.get('VERIFICATION_EXPIRE_MINUTES', 15))
     expires_at = datetime.now(UTC) + timedelta(minutes=expire_minutes)
@@ -72,9 +74,9 @@ def create_verification_record(device_id: str, email: str) -> str:
     # Upsert behavior: try to find existing by device or email
     verification = None
     if device_id_hash:
-        verification = Verifications.query.get(device_id_hash)
+        verification = Verification.query.get(device_id_hash)
     if not verification:
-        verification = Verifications.query.filter_by(email=email).first()
+        verification = Verification.query.filter_by(email=email).first()
 
     if verification:
         verification.device_id = device_id_hash
@@ -84,8 +86,8 @@ def create_verification_record(device_id: str, email: str) -> str:
         verification.created_at = datetime.now(UTC)
         verification.expires_at = expires_at
     else:
-        verification = Verifications(device_id=device_id_hash, email=email, token=token_hash,
-                                     verified=False, created_at=datetime.now(UTC), expires_at=expires_at)
+        verification = Verification(device_id=device_id_hash, email=email, token=token_hash,
+                                    verified=False, created_at=datetime.now(UTC), expires_at=expires_at)
         db.session.add(verification)
 
     db.session.commit()
@@ -100,7 +102,7 @@ def confirm_token(token_plain: str) -> tuple[bool, str]:
     token_hash = _hash_token(token_plain)
     now = datetime.now(UTC)
 
-    verification = Verifications.query.filter_by(token=token_hash).first()
+    verification = Verification.query.filter_by(token=token_hash).first()
     if not verification:
         return False, "Invalid token"
 
@@ -119,10 +121,11 @@ def confirm_token(token_plain: str) -> tuple[bool, str]:
 def verify_device_email(device_id: str):
     """Check if the device has a verified email."""
     device_id_hash = _hash_token(device_id)
-    verification = Verifications.query.get(device_id_hash)
+    verification = Verification.query.get(device_id_hash)
     if not verification or not verification.verified:
         return False, None
     return True, verification.email
+
 
 # ============================================================================
 # POST SERVICES
@@ -135,7 +138,7 @@ def create_post(anon_id, content, latitude, longitude):
     """
     # TODO: Sprint 1 - US-1.4 (Create Post Endpoint)
     post = Post(
-        anon_id=hash_value(anon_id),
+        anon_id=_hash_token(anon_id),
         content=content,
         latitude=round(latitude, 2),  # Privacy: round to 2 decimals
         longitude=round(longitude, 2),
@@ -146,8 +149,6 @@ def create_post(anon_id, content, latitude, longitude):
     db.session.commit()
 
     return post
-
-
 
 
 def get_posts_by_location(user_lat, user_lon, radius_km=10, sort='hot', limit=20, offset=0):
@@ -183,9 +184,11 @@ def get_posts_by_location(user_lat, user_lon, radius_km=10, sort='hot', limit=20
     posts = query.limit(limit).offset(offset).all()
     return posts
 
+
 def get_post_by_id(post_id):
     """Get post by ID"""
     return Post.query.get(post_id)
+
 
 # ============================================================================
 # REPLY SERVICES
@@ -203,7 +206,7 @@ def create_reply(post_id, anon_id, content):
 
     reply = Reply(
         post_id=post_id,
-        anon_id=hash_value(anon_id),
+        anon_id=_hash_token(anon_id),
         content=content
     )
 
@@ -212,9 +215,11 @@ def create_reply(post_id, anon_id, content):
 
     return reply
 
+
 def get_replies_for_post(post_id):
     """Get all replies for a post"""
     return Reply.query.filter_by(post_id=post_id).order_by(Reply.created_at.asc()).all()
+
 
 # ============================================================================
 # VOTE SERVICES
@@ -231,7 +236,7 @@ def create_or_update_vote(post_id, anon_id, vote_type):
     if not post:
         return None
 
-    anon_id_hash = hash_value(anon_id)
+    anon_id_hash = _hash_token(anon_id)
 
     # Check if vote exists
     vote = Vote.query.filter_by(post_id=post_id, anon_id=anon_id_hash).first()
@@ -272,6 +277,7 @@ def create_or_update_vote(post_id, anon_id, vote_type):
     db.session.commit()
     return post.score
 
+
 # ============================================================================
 # FLAG SERVICES
 # ============================================================================
@@ -286,7 +292,7 @@ def create_flag(post_id, anon_id, reason):
     if not post:
         return False
 
-    anon_id_hash = hash_value(anon_id)
+    anon_id_hash = _hash_token(anon_id)
 
     # Check if already flagged
     existing_flag = Flag.query.filter_by(post_id=post_id, anon_id=anon_id_hash).first()
@@ -311,6 +317,7 @@ def create_flag(post_id, anon_id, reason):
     db.session.commit()
     return True
 
+
 # ============================================================================
 # DATABASE INITIALIZATION
 # ============================================================================
@@ -318,6 +325,7 @@ def create_flag(post_id, anon_id, reason):
 def initialize_database():
     """Create all tables"""
     db.create_all()
+
 
 def seed_test_data():
     """Seed database with test data (already in migrations.py)"""
