@@ -30,7 +30,7 @@ def send_verification_email(email: str, token: str) -> None:
         sandbox=app.config.get("MAILTRAP_SANDBOX")
     )
 
-    mail_from = app.config.get('MAIL_FROM') or 'no-reply@campusyap.local'
+    mail_from = app.config.get('MAIL_FROM')
 
     subject = 'Your CampusYap verification code'
     body = f'Your CampusYap code is: {token}\nIt expires in {app.config.get("VERIFICATION_EXPIRE_MINUTES", 15)} minutes.'
@@ -96,12 +96,12 @@ def confirm_token(token_plain: str) -> tuple[bool, str]:
 
     verification = Verifications.query.filter_by(token=token_hash).first()
     if not verification:
-        return False, 'Invalid token'
+        return False, "Invalid token"
 
     expires_at = verification.expires_at
     expires_at = expires_at.replace(tzinfo=UTC) if expires_at.tzinfo is None else expires_at
     if verification.expires_at and expires_at < now:
-        return False, 'Token expired'
+        return False, "Token expired"
 
     # mark verified
     verification.verified = True
