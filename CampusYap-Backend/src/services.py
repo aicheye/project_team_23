@@ -1,22 +1,26 @@
-from .models import db, Verifications
-from datetime import datetime, timedelta, UTC
-import secrets
+from .models import db, Verification, Post, Reply, Vote, Flag
+from datetime import datetime, timezone, timedelta
 import hashlib
+import secrets
 import mailtrap
-from flask import current_app
+from flask import app
 
 
-# --- Verification services ---
+# ============================================================================
+# HELPER FUNCTIONS
+# ============================================================================
 
 def _hash_token(token: str) -> str:
     """Return the SHA-256 hex digest of the token."""
     return hashlib.sha256(token.encode('utf-8')).hexdigest()
 
+def generate_token():
+    """Generate 6-digit verification token"""
+    return ''.join([str(secrets.randbelow(10)) for _ in range(6)])
 
-def generate_pin() -> str:
-    """Generate a 6-digit numeric token as a zero-padded string."""
-    return f"{secrets.randbelow(10 ** 6):06d}"
-
+# ============================================================================
+# VERIFICATION SERVICES
+# ============================================================================
 
 def send_verification_email(email: str, token: str) -> None:
     """Send the verification token to the provided email using SMTP settings from config.
@@ -120,6 +124,201 @@ def verify_device_email(device_id: str):
         return False, None
     return True, verification.email
 
-# --- Add Other Services Below ---
-# def get_user_by_email(email):
-#     ...
+# ============================================================================
+# POST SERVICES
+# ============================================================================
+
+def create_post(anon_id, content, latitude, longitude):
+    """
+    Create a new post
+    Returns: Post object
+    """
+    # TODO: Sprint 1 - US-1.4 (Create Post Endpoint)
+    post = Post(
+        anon_id=hash_value(anon_id),
+        content=content,
+        latitude=round(latitude, 2),  # Privacy: round to 2 decimals
+        longitude=round(longitude, 2),
+        score=0
+    )
+
+    db.session.add(post)
+    db.session.commit()
+
+    return post
+
+
+
+
+def get_posts_by_location(user_lat, user_lon, radius_km=10, sort='hot', limit=20, offset=0):
+    """
+    Get posts within radius of user location
+    TODO: Sprint 2 - UC-2 (Location-Based Feed) - YOUR JOB!
+
+    Args:
+        user_lat: User's latitude
+        user_lon: User's longitude
+        radius_km: Radius in kilometers (default 10)
+        sort: 'hot', 'new', or 'top'
+        limit: Number of posts to return
+        offset: Pagination offset
+
+    Returns: List of Post objects
+    """
+    # PLACEHOLDER - Implement Haversine distance formula here
+    # For now, just return all non-hidden posts
+    query = Post.query.filter_by(hidden=False)
+
+    # TODO: Add geolocation filtering (Haversine formula)
+    # TODO: Add sorting logic
+
+    if sort == 'new':
+        query = query.order_by(Post.created_at.desc())
+    elif sort == 'top':
+        query = query.order_by(Post.score.desc(), Post.created_at.desc())
+    else:  # 'hot'
+        # TODO: Implement rank_score sorting
+        query = query.order_by(Post.created_at.desc())
+
+    posts = query.limit(limit).offset(offset).all()
+    return posts
+
+def get_post_by_id(post_id):
+    """Get post by ID"""
+    return Post.query.get(post_id)
+
+# ============================================================================
+# REPLY SERVICES
+# ============================================================================
+
+def create_reply(post_id, anon_id, content):
+    """
+    Create a reply to a post
+    Returns: Reply object or None if post doesn't exist
+    """
+    # TODO: Sprint 3 - US-3.4 (Reply Backend)
+    post = Post.query.get(post_id)
+    if not post:
+        return None
+
+    reply = Reply(
+        post_id=post_id,
+        anon_id=hash_value(anon_id),
+        content=content
+    )
+
+    db.session.add(reply)
+    db.session.commit()
+
+    return reply
+
+def get_replies_for_post(post_id):
+    """Get all replies for a post"""
+    return Reply.query.filter_by(post_id=post_id).order_by(Reply.created_at.asc()).all()
+
+# ============================================================================
+# VOTE SERVICES
+# ============================================================================
+
+def create_or_update_vote(post_id, anon_id, vote_type):
+    """
+    Create or update vote on a post
+    vote_type: True (upvote) or False (downvote)
+    Returns: Updated post score
+    """
+    # TODO: Sprint 3 - US-3.1 (Voting Backend)
+    post = Post.query.get(post_id)
+    if not post:
+        return None
+
+    anon_id_hash = hash_value(anon_id)
+
+    # Check if vote exists
+    vote = Vote.query.filter_by(post_id=post_id, anon_id=anon_id_hash).first()
+
+    if vote:
+        # Update existing vote
+        if vote.vote_type == vote_type:
+            # Same vote, no change
+            return post.score
+
+        # Change vote (adjust score by ±2)
+        old_vote = vote.vote_type
+        vote.vote_type = vote_type
+
+        if old_vote:  # Was upvote, now downvote
+            post.score -= 2
+        else:  # Was downvote, now upvote
+            post.score += 2
+    else:
+        # Create new vote
+        vote = Vote(
+            post_id=post_id,
+            anon_id=anon_id_hash,
+            vote_type=vote_type
+        )
+        db.session.add(vote)
+
+        # Update score
+        if vote_type:  # Upvote
+            post.score += 1
+        else:  # Downvote
+            post.score -= 1
+
+    # Check auto-hide threshold
+    if post.score <= -5:
+        post.hidden = True
+
+    db.session.commit()
+    return post.score
+
+# ============================================================================
+# FLAG SERVICES
+# ============================================================================
+
+def create_flag(post_id, anon_id, reason):
+    """
+    Flag a post for moderation
+    Returns: True if successful, False if already flagged
+    """
+    # TODO: Sprint 4 - US-4.1 (Flag/Report Backend)
+    post = Post.query.get(post_id)
+    if not post:
+        return False
+
+    anon_id_hash = hash_value(anon_id)
+
+    # Check if already flagged
+    existing_flag = Flag.query.filter_by(post_id=post_id, anon_id=anon_id_hash).first()
+    if existing_flag:
+        return False
+
+    # Create flag
+    flag = Flag(
+        post_id=post_id,
+        anon_id=anon_id_hash,
+        reason=reason
+    )
+    db.session.add(flag)
+
+    # Increment flag count
+    post.flag_count += 1
+
+    # Auto-hide if threshold reached
+    if post.flag_count >= 3:
+        post.hidden = True
+
+    db.session.commit()
+    return True
+
+# ============================================================================
+# DATABASE INITIALIZATION
+# ============================================================================
+
+def initialize_database():
+    """Create all tables"""
+    db.create_all()
+
+def seed_test_data():
+    """Seed database with test data (already in migrations.py)"""
+    pass
