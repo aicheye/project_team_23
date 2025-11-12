@@ -3,8 +3,9 @@ from flask_sqlalchemy import SQLAlchemy
 # Initialize the database connector
 db = SQLAlchemy()
 
+
 # --- Verification Model ---
-class Verification(db.Model):
+class Verifications(db.Model):
     device = db.Column(db.String(128), primary_key=True, nullable=False)
     email = db.Column(db.String(128), unique=True, nullable=False)
     # SHA-256 hex digest is 64 characters
@@ -17,11 +18,12 @@ class Verification(db.Model):
     def __repr__(self):
         return f'<Verification {self.email} - Verified: {self.verified}>'
 
-# --- Example Model --- 
+
+# --- Example Model ---
 # Replace this with your actual data models
 class ExampleModel(db.Model):
     id = db.Column(db.Integer, primary_key=True)
-    
+
     # --- Placeholder Fields ---
     # Replace these with the actual fields for your model.
     # e.g., for a User, you might have:
