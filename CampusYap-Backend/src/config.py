@@ -10,5 +10,5 @@ class Config:
 
     # Email configuration
     MAILTRAP_API_KEY = os.environ.get('MAILTRAP_API_KEY') or ''
-    MAILTRAP_SANDBOX = os.environ.get('MAILTRAP_SANDBOX').lower() in ('true', '1', 't')
-    MAIL_FROM = os.environ.get('MAIL_FROM') or 'no-reply@campusyap.com'
+    MAILTRAP_SANDBOX = False
+    MAIL_FROM = 'no-reply@campusyap.com'

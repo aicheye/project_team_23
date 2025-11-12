@@ -53,11 +53,13 @@ def send_verification_email(email: str, token: str) -> None:
         # Do not raise - delivery failures should not break endpoint; token still stored
 
 
-def create_verification_record(device: str, email: str) -> str:
+def create_verification_record(device_id: str, email: str) -> str:
     """Create or update a Verification record for device+email, return the plaintext token.
 
     Stores the hashed token and expiry in the DB.
     """
+    device_id_hash = _hash_token(device_id)
+
     token = generate_pin()
     token_hash = _hash_token(token)
     expire_minutes = int(current_app.config.get('VERIFICATION_EXPIRE_MINUTES', 15))
@@ -65,20 +67,20 @@ def create_verification_record(device: str, email: str) -> str:
 
     # Upsert behavior: try to find existing by device or email
     verification = None
-    if device:
-        verification = Verifications.query.get(device)
+    if device_id_hash:
+        verification = Verifications.query.get(device_id_hash)
     if not verification:
         verification = Verifications.query.filter_by(email=email).first()
 
     if verification:
-        verification.device = device
+        verification.device_id = device_id_hash
         verification.email = email
         verification.token = token_hash
         verification.verified = False
         verification.created_at = datetime.now(UTC)
         verification.expires_at = expires_at
     else:
-        verification = Verifications(device=device, email=email, token=token_hash,
+        verification = Verifications(device_id=device_id_hash, email=email, token=token_hash,
                                      verified=False, created_at=datetime.now(UTC), expires_at=expires_at)
         db.session.add(verification)
 
@@ -107,15 +109,16 @@ def confirm_token(token_plain: str) -> tuple[bool, str]:
     verification.verified = True
     db.session.commit()
 
-    return True, str(verification.device)  # Using device as session token for simplicity
+    return True, str(verification.device_id)  # Using device as session token for simplicity
 
 
-def verify_device_email(device: str):
+def verify_device_email(device_id: str):
     """Check if the device has a verified email."""
-    verification = Verifications.query.get(device)
-    if not verification:
-        return False
-    return verification.verified
+    device_id_hash = _hash_token(device_id)
+    verification = Verifications.query.get(device_id_hash)
+    if not verification or not verification.verified:
+        return False, None
+    return True, verification.email
 
 # --- Add Other Services Below ---
 # def get_user_by_email(email):

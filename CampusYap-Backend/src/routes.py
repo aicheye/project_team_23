@@ -76,15 +76,25 @@ def init_routes(app):
             return jsonify({"error": "Missing required device_id parameter"}), 400
 
         verification = verify_device_email(device_id)
+
         if not verification:
             return jsonify({
-                "message": "Device not found",
+                "message": "Device not verified",
+                "email": None,
+                "verified": False
+            }), 200
+
+        verified, email = verification
+
+        if not verified:
+            return jsonify({
+                "message": "Device not verified",
                 "email": None,
                 "verified": False
             }), 200
 
         return jsonify({
-            "message": "Device found",
-            "email": verification.email,
-            "verified": verification.verified
+            "message": "Device verified",
+            "email": email,
+            "verified": verified
         }), 200
