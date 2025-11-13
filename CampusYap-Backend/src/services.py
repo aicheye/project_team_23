@@ -19,7 +19,7 @@ def generate_token():
 # VERIFICATION SERVICES
 # ============================================================================
 
-def create_verification(email, device_id):
+def create_verification_record(email, device_id):
     """
     Create or update verification record
     Returns: (token, expires_at) tuple
@@ -78,9 +78,9 @@ def confirm_token(email, token):
     
     return True
 
-def is_email_verified(email):
+def verify_device_email(device_id):
     """Check if email is verified"""
-    verification = Verification.query.filter_by(email=email).first()
+    verification = Verification.query.filter_by(device_id=hash_value(device_id)).first()
     return verification and verification.verified
 
 # ============================================================================
@@ -266,15 +266,3 @@ def create_flag(post_id, anon_id, reason):
     
     db.session.commit()
     return True
-
-# ============================================================================
-# DATABASE INITIALIZATION
-# ============================================================================
-
-def initialize_database():
-    """Create all tables"""
-    db.create_all()
-
-def seed_test_data():
-    """Seed database with test data (already in migrations.py)"""
-    pass
