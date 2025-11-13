@@ -7,6 +7,7 @@ import sys
 import os
 from datetime import datetime, timedelta, timezone
 import hashlib
+from uuid import uuid4
 
 # Add parent directory to path
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
@@ -62,9 +63,9 @@ def seed_test_data():
             device3 = hash_id("device-uuid-3")
 
             # Sample user IDs (hashed)
-            user1 = hash_id("uuid-1")
-            user2 = hash_id("uuid-2")
-            user3 = hash_id("uuid-3")
+            user1 = uuid4()
+            user2 = uuid4()
+            user3 = uuid4()
 
             # ========== SEED VERIFICATIONS ==========
             print("\n📧 Seeding verifications...")

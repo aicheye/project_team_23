@@ -148,7 +148,7 @@ def init_routes(app):
         Create a new post
         Body: {
             "device_id": "device HHID",
-            "anon_id": "hashed_uuid",
+            "anon_id": "uuid",
             "content": "Post content",
             "latitude": 43.4723,
             "longitude": -80.5449
@@ -311,7 +311,7 @@ def init_routes(app):
         Create a reply to a post
         Body: {
             "device_id": "device HHID",
-            "anon_id": "hashed_uuid",
+            "anon_id": "uuid",
             "content": "Reply content"
         }
         Returns: 201 with reply data
@@ -385,7 +385,7 @@ def init_routes(app):
         Vote on a post
         Body: {
             "device_id": "device HHID",
-            "anon_id": "hashed_uuid",
+            "anon_id": "uuid",
             "vote_type": true/false  (true = upvote, false = downvote)
         }
         Returns: 201 with updated score
@@ -433,7 +433,7 @@ def init_routes(app):
         Flag a post for moderation
         Body: {
             "device_id": "device HHID",
-            "anon_id": "hashed_uuid",
+            "anon_id": "uuid",
             "reason": "spam|indecency|illegal|other"
         }
         Returns: 201 with flag data
