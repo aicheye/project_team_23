@@ -65,7 +65,7 @@ def init_routes(app):
             "email": "user@uwaterloo.ca",
             "device_id": "device HHID"
         }
-        Returns: 200 on success
+        Returns: 200 with status message
         """
         data = request.get_json() or {}
         email = (data.get('email') or '').strip().lower()

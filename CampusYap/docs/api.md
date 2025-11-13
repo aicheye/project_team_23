@@ -130,10 +130,7 @@ Request a verification token for a university email address.
 #### Success Response
 ```json
 {
-  "message": "Verification token generated",
-  "email": "user@uwaterloo.ca",
-  "token": "abc123xyz789",
-  "expires_at": "2025-11-13T13:00:00.000000+00:00"
+  "message": "Verification code sent if email is valid"
 }
 ```
 
@@ -143,8 +140,6 @@ Request a verification token for a university email address.
 - `400` - Missing email or device_id
 - `400` - Invalid email domain (must be uwaterloo.ca or mylaurier.ca)
 - `500` - Server error creating verification
-
-**Note:** The `token` field in the response is for testing only and will be removed in production. Users will receive the token via email.
 
 ---
 
