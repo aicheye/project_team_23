@@ -35,14 +35,14 @@ CampusYap is a location-based anonymous social platform for university campuses.
 
 ## Authentication
 
-All endpoints (except health checks) require verification through a registered device. The authentication flow is:
+All endpoints (except health checks and verification endpoints) require verification through a registered device.  
+The authentication flow is:
 
 1. **Device Registration**: Send email + device_id to `/api/verify`
 2. **Email Confirmation**: User clicks verification link with token
-3. **Verified Access**: Use device_id in subsequent requests
+3. **Verified Access**: Use device_id in requests to access protected endpoints
 
 ### Required Fields
-- `device_id`: Device UUID string (consistent per device, not hashed)
 - `anon_id`: UUID string for anonymous posting (can vary per post, not hashed)
 
 **Note:** Both IDs should be sent as plain UUID strings. The backend handles any necessary hashing internally.
@@ -161,7 +161,7 @@ Confirm email verification using the token sent via email.
 
 #### Example
 ```
-GET /api/confirm/abc123xyz789?email=user@uwaterloo.ca
+GET /api/confirm/123456?email=user@uwaterloo.ca
 ```
 
 #### Success Response
@@ -227,10 +227,12 @@ GET /api/verify/550e8400-e29b-41d4-a716-446655440000
 
 Create a new anonymous post at the user's location.
 
+#### Request Headers
+- `Authorization: Bearer <device_id>`
+
 #### Request Body
 ```json
 {
-  "device_id": "550e8400-e29b-41d4-a716-446655440000",
   "anon_id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
   "content": "This is my post content!",
   "latitude": 43.4723,
@@ -239,7 +241,7 @@ Create a new anonymous post at the user's location.
 ```
 
 #### Fields
-- `device_id` (string, required): Verified device UUID identifier
+- `device_id` (string, required): Verified device UUID identifier (from Authorization header)
 - `anon_id` (string, required): Anonymous UUID identifier for this post
 - `content` (string, required): Post text (1-200 characters)
 - `latitude` (float, required): Post location latitude (-90 to 90)
@@ -250,7 +252,7 @@ Create a new anonymous post at the user's location.
 {
   "message": "Post created successfully",
   "post": {
-    "id": 123,
+    "id": "00000000-0000-0000-0000-000000000000",
     "content": "This is my post content!",
     "latitude": 43.4723,
     "longitude": -80.5449,
@@ -273,12 +275,11 @@ Create a new anonymous post at the user's location.
 ---
 
 ### 7. Get Posts Feed
-**GET** `/api/posts?device_id=<device_id>&lat=<latitude>&lon=<longitude>&sort=<sort_method>&limit=<limit>&offset=<offset>`
+**GET** `/api/posts?lat=<latitude>&lon=<longitude>&sort=<sort_method>&limit=<limit>&offset=<offset>`
 
 Retrieve posts near a specific location.
 
 #### Query Parameters
-- `device_id` (string, required): Verified device identifier
 - `lat` (float, required): User's current latitude
 - `lon` (float, required): User's current longitude
 - `sort` (string, optional): Sort method - `hot`, `new`, or `top` (default: `hot`)
@@ -290,9 +291,15 @@ Retrieve posts near a specific location.
 - `new` - Newest posts first
 - `top` - Highest scored posts
 
+#### Request Headers
+- `Authorization: Bearer <device_id>`
+
+#### Fields
+- `device_id` (string, required): Verified device UUID identifier (from Authorization header)
+
 #### Example
 ```
-GET /api/posts?device_id=550e8400-e29b-41d4-a716-446655440000&lat=43.4723&lon=-80.5449&sort=hot&limit=20&offset=0
+GET /api/posts?&lat=43.4723&lon=-80.5449&sort=hot&limit=20&offset=0
 ```
 
 #### Success Response
@@ -300,7 +307,7 @@ GET /api/posts?device_id=550e8400-e29b-41d4-a716-446655440000&lat=43.4723&lon=-8
 {
   "posts": [
     {
-      "id": 123,
+      "id": "00000000-0000-0000-0000-000000000000",
       "content": "This is a post!",
       "latitude": 43.4723,
       "longitude": -80.5449,
@@ -310,7 +317,7 @@ GET /api/posts?device_id=550e8400-e29b-41d4-a716-446655440000&lat=43.4723&lon=-8
       "rank_score": 42.5
     },
     {
-      "id": 124,
+      "id": "00000000-0000-0000-0000-000000000001",
       "content": "Another post nearby",
       "latitude": 43.4725,
       "longitude": -80.5450,
@@ -349,16 +356,22 @@ Retrieve details for a specific post.
 #### URL Parameters
 - `post_id` (integer, required): Post identifier
 
+#### Request Headers
+- `Authorization: Bearer <device_id>`
+
+#### Fields
+- `device_id`: Verified device UUID identifier (from Authorization header)
+
 #### Example
 ```
-GET /api/post/123
+GET /api/post/00000000-0000-0000-0000-000000000000
 ```
 
 #### Success Response
 ```json
 {
   "post": {
-    "id": 123,
+    "id": "00000000-0000-0000-0000-000000000000",
     "content": "This is my post content!",
     "latitude": 43.4723,
     "longitude": -80.5449,
@@ -390,17 +403,19 @@ Create a reply to an existing post.
 #### URL Parameters
 - `post_id` (integer, required): Post to reply to
 
+#### Request Headers
+- `Authorization: Bearer <device_id>`
+
 #### Request Body
 ```json
 {
-  "device_id": "550e8400-e29b-41d4-a716-446655440000",
   "anon_id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
   "content": "This is my reply!"
 }
 ```
 
 #### Fields
-- `device_id` (string, required): Verified device UUID identifier
+- `device_id` (string, required): Verified device UUID identifier (from Authorization header)
 - `anon_id` (string, required): Anonymous UUID identifier for this reply
 - `content` (string, required): Reply text (1-200 characters)
 
@@ -436,9 +451,15 @@ Retrieve all replies for a specific post.
 #### URL Parameters
 - `post_id` (integer, required): Post identifier
 
+#### Request Headers
+- `Authorization: Bearer <device_id>`
+
+#### Fields
+- `device_id` (string, required): Verified device UUID identifier (from Authorization header)
+
 #### Example
 ```
-GET /api/replies/123
+GET /api/replies/00000000-0000-0000-0000-000000000000
 ```
 
 #### Success Response
@@ -446,13 +467,13 @@ GET /api/replies/123
 {
   "replies": [
     {
-      "id": 456,
+      "id": "00000000-0000-0000-0000-000000000000",
       "post_id": 123,
       "content": "First reply!",
       "created_at": "2025-11-13T12:30:00.000000"
     },
     {
-      "id": 457,
+      "id": "00000000-0000-0000-0000-000000000001",
       "post_id": 123,
       "content": "Second reply!",
       "created_at": "2025-11-13T12:35:00.000000"
@@ -479,17 +500,19 @@ Upvote or downvote a post. Updates existing vote if user has already voted.
 #### URL Parameters
 - `post_id` (integer, required): Post to vote on
 
+#### Request Headers
+- `Authorization: Bearer <device_id>`
+
 #### Request Body
 ```json
 {
-  "device_id": "550e8400-e29b-41d4-a716-446655440000",
   "anon_id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
   "vote_type": true
 }
 ```
 
 #### Fields
-- `device_id` (string, required): Verified device UUID identifier
+- `device_id` (string, required): Verified device UUID identifier (from Authorization header)
 - `anon_id` (string, required): Anonymous UUID identifier
 - `vote_type` (boolean, required): `true` for upvote, `false` for downvote
 
@@ -497,7 +520,7 @@ Upvote or downvote a post. Updates existing vote if user has already voted.
 ```json
 {
   "message": "Vote recorded",
-  "post_id": 123,
+  "post_id": "00000000-0000-0000-0000-000000000000",
   "vote_type": "upvote",
   "new_score": 16
 }
@@ -526,17 +549,19 @@ Report a post for violating community guidelines.
 #### URL Parameters
 - `post_id` (integer, required): Post to flag
 
+#### Request Headers
+- `Authorization: Bearer <device_id>`
+
 #### Request Body
 ```json
 {
-  "device_id": "550e8400-e29b-41d4-a716-446655440000",
   "anon_id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
   "reason": "spam"
 }
 ```
 
 #### Fields
-- `device_id` (string, required): Verified device UUID identifier
+- `device_id` (string, required): Verified device UUID identifier (from Authorization header)
 - `anon_id` (string, required): Anonymous UUID identifier
 - `reason` (string, required): Flag reason - `spam`, `indecency`, `illegal`, or `other`
 

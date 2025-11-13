@@ -82,11 +82,17 @@ def confirm_token(email, token):
 
     return True
 
-
 def verify_device_email(device_id):
     """Check if email is verified"""
     verification = Verification.query.filter_by(device_id=_sha256_hash(device_id)).first()
     return verification and verification.verified, verification.email if verification else None
+
+def authenticate(token: str):
+    """Authenticate device by token"""
+    if not token or token.startswith('Bearer '):
+        return False
+    device_id = token.split(' ')[1]
+    return verify_device_email(device_id)[0]
 
 
 # ============================================================================
