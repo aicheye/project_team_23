@@ -273,7 +273,7 @@ def init_routes(app):
         except Exception as e:
             return jsonify({"error": f"Failed to fetch posts: {str(e)}"}), 500
 
-    @app.route('/api/post/<int:post_id>', methods=['GET'])
+    @app.route('/api/post/<post_id>', methods=['GET'])
     def get_post(post_id):
         """Get a single post by ID"""
         try:
@@ -306,7 +306,7 @@ def init_routes(app):
     # REPLY ENDPOINTS (Sprint 3 - US-3.4, US-3.5)
     # ========================================================================
 
-    @app.route('/api/reply/<int:post_id>', methods=['POST'])
+    @app.route('/api/reply/<post_id>', methods=['POST'])
     def create_new_reply(post_id):
         """
         Create a reply to a post
@@ -380,7 +380,7 @@ def init_routes(app):
     # VOTE ENDPOINTS (Sprint 3 - US-3.1, US-3.2)
     # ========================================================================
 
-    @app.route('/api/vote/<int:post_id>', methods=['POST'])
+    @app.route('/api/vote/<post_id>', methods=['POST'])
     def vote_on_post(post_id):
         """
         Vote on a post
@@ -428,7 +428,7 @@ def init_routes(app):
     # FLAG ENDPOINTS (Sprint 4 - US-4.1, US-4.2)
     # ========================================================================
 
-    @app.route('/api/flag/<int:post_id>', methods=['POST'])
+    @app.route('/api/flag/<post_id>', methods=['POST'])
     def flag_post(post_id):
         """
         Flag a post for moderation
