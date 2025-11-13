@@ -353,7 +353,7 @@ def init_routes(app):
         except Exception as e:
             return jsonify({"error": f"Failed to create reply: {str(e)}"}), 500
 
-    @app.route('/api/replies/<int:post_id>', methods=['GET'])
+    @app.route('/api/replies/<post_id>', methods=['GET'])
     def get_replies(post_id):
         """Get all replies for a post"""
         try:
