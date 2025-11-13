@@ -7,11 +7,11 @@ import secrets
 # HELPER FUNCTIONS
 # ============================================================================
 
-def hash_value(value):
+def _sha256_hash(value):
     """Hash a value using SHA-256"""
     return hashlib.sha256(value.encode()).hexdigest()
 
-def generate_token():
+def _generate_pin():
     """Generate 6-digit verification token"""
     return ''.join([str(secrets.randbelow(10)) for _ in range(6)])
 
@@ -25,8 +25,8 @@ def create_verification_record(email, device_id):
     Returns: (token, expires_at) tuple
     """
     # TODO: Sprint 1 - US-1.3 (Email Verification Backend)
-    token = generate_token()
-    token_hash = hash_value(token)
+    token = _generate_pin()
+    token_hash = _sha256_hash(token)
     expires_at = datetime.now(timezone.utc) + timedelta(minutes=15)
     
     # Check if verification already exists
@@ -63,7 +63,7 @@ def confirm_token(email, token):
         return False
     
     # Check token match
-    token_hash = hash_value(token)
+    token_hash = _sha256_hash(token)
     if verification.token != token_hash:
         return False
     
@@ -80,8 +80,8 @@ def confirm_token(email, token):
 
 def verify_device_email(device_id):
     """Check if email is verified"""
-    verification = Verification.query.filter_by(device_id=hash_value(device_id)).first()
-    return verification and verification.verified
+    verification = Verification.query.filter_by(device_id=_sha256_hash(device_id)).first()
+    return verification and verification.verified, verification.email if verification else None
 
 # ============================================================================
 # POST SERVICES
@@ -94,7 +94,7 @@ def create_post(anon_id, content, latitude, longitude):
     """
     # TODO: Sprint 1 - US-1.4 (Create Post Endpoint)
     post = Post(
-        anon_id=hash_value(anon_id),
+        anon_id=_sha256_hash(anon_id),
         content=content,
         latitude=round(latitude, 2),  # Privacy: round to 2 decimals
         longitude=round(longitude, 2),
@@ -159,7 +159,7 @@ def create_reply(post_id, anon_id, content):
     
     reply = Reply(
         post_id=post_id,
-        anon_id=hash_value(anon_id),
+        anon_id=_sha256_hash(anon_id),
         content=content
     )
     
@@ -187,7 +187,7 @@ def create_or_update_vote(post_id, anon_id, vote_type):
     if not post:
         return None
     
-    anon_id_hash = hash_value(anon_id)
+    anon_id_hash = _sha256_hash(anon_id)
     
     # Check if vote exists
     vote = Vote.query.filter_by(post_id=post_id, anon_id=anon_id_hash).first()
@@ -242,7 +242,7 @@ def create_flag(post_id, anon_id, reason):
     if not post:
         return False
     
-    anon_id_hash = hash_value(anon_id)
+    anon_id_hash = _sha256_hash(anon_id)
     
     # Check if already flagged
     existing_flag = Flag.query.filter_by(post_id=post_id, anon_id=anon_id_hash).first()
