@@ -2,18 +2,41 @@ from .models import db, Verification, Post, Reply, Vote, Flag
 from datetime import datetime, timezone, timedelta
 import hashlib
 import secrets
+from uuid import UUID
+
 
 # ============================================================================
 # HELPER FUNCTIONS
 # ============================================================================
 
-def hash_value(value):
+def _sha256_hash(value):
     """Hash a value using SHA-256"""
     return hashlib.sha256(value.encode()).hexdigest()
+
 
 def generate_token():
     """Generate 6-digit verification token"""
     return ''.join([str(secrets.randbelow(10)) for _ in range(6)])
+
+
+def _ensure_uuid(value) -> UUID | None:
+    """
+    Ensure value is a valid UUID string or UUID object
+    Returns: UUID object or None
+    """
+    if isinstance(value, UUID):
+        return value
+    if value is None:
+        return None
+
+    try:
+        return UUID(value)
+    except ValueError:
+        try:
+            return UUID(bytes=value)
+        except ValueError:
+            return None
+
 
 # ============================================================================
 # VERIFICATION SERVICES
@@ -25,13 +48,13 @@ def create_verification_record(email, device_id):
     Returns: (token, expires_at) tuple
     """
     # TODO: Sprint 1 - US-1.3 (Email Verification Backend)
-    token = generate_token()
-    token_hash = hash_value(token)
+    token = _generate_pin()
+    token_hash = _sha256_hash(token)
     expires_at = datetime.now(timezone.utc) + timedelta(minutes=15)
-    
+
     # Check if verification already exists
     verification = Verification.query.filter_by(email=email).first()
-    
+
     if verification:
         # Update existing
         verification.token = token_hash
@@ -47,9 +70,10 @@ def create_verification_record(email, device_id):
             expires_at=expires_at
         )
         db.session.add(verification)
-    
+
     db.session.commit()
     return token, expires_at
+
 
 def confirm_token(email, token):
     """
@@ -58,30 +82,32 @@ def confirm_token(email, token):
     """
     # TODO: Sprint 1 - US-1.3 (Email Verification Backend)
     verification = Verification.query.filter_by(email=email).first()
-    
+
     if not verification:
         return False
-    
+
     # Check token match
-    token_hash = hash_value(token)
+    token_hash = _sha256_hash(token)
     if verification.token != token_hash:
         return False
-    
+
     # Check expiry
     if datetime.now(timezone.utc) > verification.expires_at:
         return False
-    
+
     # Mark as verified
     verification.verified = True
     verification.token = None  # Clear token after use
     db.session.commit()
-    
+
     return True
+
 
 def verify_device_email(device_id):
     """Check if email is verified"""
-    verification = Verification.query.filter_by(device_id=hash_value(device_id)).first()
-    return verification and verification.verified
+    verification = Verification.query.filter_by(device_id=_sha256_hash(device_id)).first()
+    return verification and verification.verified, verification.email if verification else None
+
 
 # ============================================================================
 # POST SERVICES
@@ -94,17 +120,18 @@ def create_post(anon_id, content, latitude, longitude):
     """
     # TODO: Sprint 1 - US-1.4 (Create Post Endpoint)
     post = Post(
-        anon_id=hash_value(anon_id),
+        anon_id=_sha256_hash(anon_id),
         content=content,
         latitude=round(latitude, 2),  # Privacy: round to 2 decimals
         longitude=round(longitude, 2),
         score=0
     )
-    
+
     db.session.add(post)
     db.session.commit()
-    
+
     return post
+
 
 def get_posts_by_location(user_lat, user_lon, radius_km=10, sort='hot', limit=20, offset=0):
     """
@@ -124,10 +151,10 @@ def get_posts_by_location(user_lat, user_lon, radius_km=10, sort='hot', limit=20
     # PLACEHOLDER - Implement Haversine distance formula here
     # For now, just return all non-hidden posts
     query = Post.query.filter_by(hidden=False)
-    
+
     # TODO: Add geolocation filtering (Haversine formula)
     # TODO: Add sorting logic
-    
+
     if sort == 'new':
         query = query.order_by(Post.created_at.desc())
     elif sort == 'top':
@@ -135,13 +162,15 @@ def get_posts_by_location(user_lat, user_lon, radius_km=10, sort='hot', limit=20
     else:  # 'hot'
         # TODO: Implement rank_score sorting
         query = query.order_by(Post.created_at.desc())
-    
+
     posts = query.limit(limit).offset(offset).all()
     return posts
+
 
 def get_post_by_id(post_id):
     """Get post by ID"""
     return Post.query.get(post_id)
+
 
 # ============================================================================
 # REPLY SERVICES
@@ -152,25 +181,31 @@ def create_reply(post_id, anon_id, content):
     Create a reply to a post
     Returns: Reply object or None if post doesn't exist
     """
-    # TODO: Sprint 3 - US-3.4 (Reply Backend)
-    post = Post.query.get(post_id)
+    post_id_uuid = _ensure_uuid(post_id)
+
+    if not post_id_uuid:
+        return None
+
+    post = Post.query.get(post_id_uuid)
     if not post:
         return None
-    
+
     reply = Reply(
-        post_id=post_id,
-        anon_id=hash_value(anon_id),
+        post_id=post_id_uuid,
+        anon_id=_ensure_uuid(anon_id),
         content=content
     )
-    
+
     db.session.add(reply)
     db.session.commit()
-    
+
     return reply
+
 
 def get_replies_for_post(post_id):
     """Get all replies for a post"""
     return Reply.query.filter_by(post_id=post_id).order_by(Reply.created_at.asc()).all()
+
 
 # ============================================================================
 # VOTE SERVICES
@@ -186,22 +221,22 @@ def create_or_update_vote(post_id, anon_id, vote_type):
     post = Post.query.get(post_id)
     if not post:
         return None
-    
-    anon_id_hash = hash_value(anon_id)
-    
+
+    anon_id_hash = _sha256_hash(anon_id)
+
     # Check if vote exists
     vote = Vote.query.filter_by(post_id=post_id, anon_id=anon_id_hash).first()
-    
+
     if vote:
         # Update existing vote
         if vote.vote_type == vote_type:
             # Same vote, no change
             return post.score
-        
+
         # Change vote (adjust score by ±2)
         old_vote = vote.vote_type
         vote.vote_type = vote_type
-        
+
         if old_vote:  # Was upvote, now downvote
             post.score -= 2
         else:  # Was downvote, now upvote
@@ -214,19 +249,20 @@ def create_or_update_vote(post_id, anon_id, vote_type):
             vote_type=vote_type
         )
         db.session.add(vote)
-        
+
         # Update score
         if vote_type:  # Upvote
             post.score += 1
         else:  # Downvote
             post.score -= 1
-    
+
     # Check auto-hide threshold
     if post.score <= -5:
         post.hidden = True
-    
+
     db.session.commit()
     return post.score
+
 
 # ============================================================================
 # FLAG SERVICES
@@ -241,14 +277,14 @@ def create_flag(post_id, anon_id, reason):
     post = Post.query.get(post_id)
     if not post:
         return False
-    
-    anon_id_hash = hash_value(anon_id)
-    
+
+    anon_id_hash = _sha256_hash(anon_id)
+
     # Check if already flagged
     existing_flag = Flag.query.filter_by(post_id=post_id, anon_id=anon_id_hash).first()
     if existing_flag:
         return False
-    
+
     # Create flag
     flag = Flag(
         post_id=post_id,
@@ -256,13 +292,13 @@ def create_flag(post_id, anon_id, reason):
         reason=reason
     )
     db.session.add(flag)
-    
+
     # Increment flag count
     post.flag_count += 1
-    
+
     # Auto-hide if threshold reached
     if post.flag_count >= 3:
         post.hidden = True
-    
+
     db.session.commit()
     return True
