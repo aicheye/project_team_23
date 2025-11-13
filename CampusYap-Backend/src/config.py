@@ -9,11 +9,13 @@ class Config:
     # Database configuration
     SQLALCHEMY_DATABASE_URI = os.environ.get('DATABASE_URL') or 'sqlite:///fallback.db'
     SQLALCHEMY_TRACK_MODIFICATIONS = False
+    SQLALCHEMY_ECHO = True  # False in production
 
     # Email configuration
     MAILTRAP_API_KEY = os.environ.get('MAILTRAP_API_KEY') or ''
     MAILTRAP_SANDBOX = False
     MAIL_FROM = 'no-reply@campusyap.com'
+
 
 
 class DevelopmentConfig(Config):

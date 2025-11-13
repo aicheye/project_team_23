@@ -166,7 +166,7 @@ def init_routes(app):
         Create a new post
         Body: {
             "device_id": "device HHID",
-            "anon_id": "hashed_uuid",
+            "anon_id": "uuid",
             "content": "Post content",
             "latitude": 43.4723,
             "longitude": -80.5449
@@ -226,11 +226,11 @@ def init_routes(app):
         """
         Get posts near user location
         Body: {
-            "device_id": device HHID (required)
-            "lat": user latitude (required)
-            "lon": user longitude (required)
-            "sort": "hot", "new", or "top" (default: "hot")
-            "limit": number of posts (default: 20)
+            "device_id": "device HHID",
+            "lat": 43.4723,
+            "lon": -80.5449,
+            "sort": "hot", "new", or "top" (default: "hot"),
+            "limit": number of posts (default: 20),
             "offset": pagination offset (default: 0)
         }
         """
@@ -329,7 +329,7 @@ def init_routes(app):
         Create a reply to a post
         Body: {
             "device_id": "device HHID",
-            "anon_id": "hashed_uuid",
+            "anon_id": "uuid",
             "content": "Reply content"
         }
         Returns: 201 with reply data
@@ -403,7 +403,7 @@ def init_routes(app):
         Vote on a post
         Body: {
             "device_id": "device HHID",
-            "anon_id": "hashed_uuid",
+            "anon_id": "uuid",
             "vote_type": true/false  (true = upvote, false = downvote)
         }
         Returns: 201 with updated score
@@ -437,7 +437,7 @@ def init_routes(app):
                 "vote_type": "upvote" if vote_type else "downvote",
                 "new_score": score
             }), 201
-            
+
         except Exception as e:
             return jsonify({"error": f"Failed to vote: {str(e)}"}), 500
 
@@ -451,7 +451,7 @@ def init_routes(app):
         Flag a post for moderation
         Body: {
             "device_id": "device HHID",
-            "anon_id": "hashed_uuid",
+            "anon_id": "uuid",
             "reason": "spam|indecency|illegal|other"
         }
         Returns: 201 with flag data
@@ -485,6 +485,6 @@ def init_routes(app):
                 "post_id": post_id,
                 "reason": reason
             }), 201
-            
+
         except Exception as e:
             return jsonify({"error": f"Failed to flag post: {str(e)}"}), 500

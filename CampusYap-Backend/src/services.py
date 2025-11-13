@@ -10,9 +10,9 @@ from flask import current_app
 # HELPER FUNCTIONS
 # ============================================================================
 
-def _hash_token(token: str) -> str:
-    """Return the SHA-256 hex digest of the token."""
-    return hashlib.sha256(token.encode('utf-8')).hexdigest()
+def _sha256_hash(value):
+    """Hash a value using SHA-256"""
+    return hashlib.sha256(value.encode()).hexdigest()
 
 
 def _generate_token():
@@ -64,10 +64,10 @@ def create_verification_record(device_id: str, email: str) -> str:
 
     Stores the hashed token and expiry in the DB.
     """
-    device_id_hash = _hash_token(device_id)
+    device_id_hash = _sha256_hash(device_id)
 
     token = _generate_token()
-    token_hash = _hash_token(token)
+    token_hash = _sha256_hash(token)
     expire_minutes = int(current_app.config.get('VERIFICATION_EXPIRE_MINUTES', 15))
     expires_at = datetime.now(UTC) + timedelta(minutes=expire_minutes)
 
@@ -86,8 +86,12 @@ def create_verification_record(device_id: str, email: str) -> str:
         verification.created_at = datetime.now(UTC)
         verification.expires_at = expires_at
     else:
-        verification = Verification(device_id=device_id_hash, email=email, token=token_hash,
-                                    verified=False, created_at=datetime.now(UTC), expires_at=expires_at)
+        verification = Verification(
+            device_id=device_id_hash,
+            email=email,
+            token=token_hash,
+            expires_at=expires_at
+        )
         db.session.add(verification)
 
     db.session.commit()
@@ -99,7 +103,7 @@ def confirm_token(token_plain: str) -> tuple[bool, str]:
 
     Returns (success: bool, message_or_session_token: str)
     """
-    token_hash = _hash_token(token_plain)
+    token_hash = _sha256_hash(token_plain)
     now = datetime.now(UTC)
 
     verification = Verification.query.filter_by(token=token_hash).first()
@@ -139,7 +143,7 @@ def create_post(anon_id, content, latitude, longitude):
     """
     # TODO: Sprint 1 - US-1.4 (Create Post Endpoint)
     post = Post(
-        anon_id=_hash_token(anon_id),
+        anon_id=_sha256_hash(anon_id),
         content=content,
         latitude=round(latitude, 2),  # Privacy: round to 2 decimals
         longitude=round(longitude, 2),
@@ -207,7 +211,7 @@ def create_reply(post_id, anon_id, content):
 
     reply = Reply(
         post_id=post_id,
-        anon_id=_hash_token(anon_id),
+        anon_id=_sha256_hash(anon_id),
         content=content
     )
 
@@ -237,7 +241,7 @@ def create_or_update_vote(post_id, anon_id, vote_type):
     if not post:
         return None
 
-    anon_id_hash = _hash_token(anon_id)
+    anon_id_hash = _sha256_hash(anon_id)
 
     # Check if vote exists
     vote = Vote.query.filter_by(post_id=post_id, anon_id=anon_id_hash).first()
@@ -293,7 +297,7 @@ def create_flag(post_id, anon_id, reason):
     if not post:
         return False
 
-    anon_id_hash = _hash_token(anon_id)
+    anon_id_hash = _sha256_hash(anon_id)
 
     # Check if already flagged
     existing_flag = Flag.query.filter_by(post_id=post_id, anon_id=anon_id_hash).first()
