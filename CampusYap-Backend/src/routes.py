@@ -11,7 +11,8 @@ from .services import (
     create_reply,
     get_replies_for_post,
     create_or_update_vote,
-    create_flag
+    create_flag, 
+    haversine_float
 )
 from .models import db
 from datetime import datetime, timezone
@@ -241,6 +242,12 @@ def init_routes(app):
             lon = float(request.args.get('lon'))
         except (TypeError, ValueError):
             return jsonify({"error": "Missing or invalid lat/lon parameters"}), 400
+
+        # Calculuate distance from campus centers
+        waterloo_dist = haversine_float(lat, lon, 43.4723, -80.5449)
+        laurier_dist = haversine_float(lat, lon, 43.4747, -80.5255)
+        if waterloo_dist > 10 and laurier_dist > 10:
+            return jsonify({"error": "User outside campus boundaries"}), 403
 
         sort = request.args.get('sort', 'hot')
         limit = int(request.args.get('limit', 20))

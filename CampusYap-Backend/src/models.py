@@ -1,7 +1,8 @@
 from flask_sqlalchemy import SQLAlchemy
 from datetime import datetime, timezone
 import uuid
-from sqlalchemy import CheckConstraint, UniqueConstraint, Index, event
+from sqlalchemy import CheckConstraint, UniqueConstraint, Index, event, func
+from sqlalchemy.ext.hybrid import hybrid_property
 
 # Initialize the database connector
 db = SQLAlchemy()
@@ -97,6 +98,16 @@ class Post(db.Model):
     def rank_score(self):
         hours_since_created = (datetime.now(timezone.utc) - self.created_at).total_seconds() / 3600
         return self.score - (0.1 * hours_since_created)
+    
+    @hybrid_property
+    def rank_score(self):
+        hours_since_created = (datetime.now(timezone.utc) - self.created_at).total_seconds() / 3600
+        return self.score - (0.1 * hours_since_created)
+
+    @rank_score.expression
+    def rank_score(cls):
+        hours_since_created = func.extract('epoch', func.now() - cls.created_at) / 3600
+        return cls.score - (0.1 * hours_since_created)
 
     def __repr__(self):
         return (f'<Post {self.id} score={self.score} flags={self.flag_count} hidden={self.hidden}>')
