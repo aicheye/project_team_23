@@ -1,6 +1,7 @@
 from flask import request, jsonify, current_app
 from sqlalchemy import text
 from .services import (
+    authenticate,
     create_verification_record,
     send_verification_email,
     confirm_token,
@@ -164,8 +165,8 @@ def init_routes(app):
     def create_new_post():
         """
         Create a new post
+        Authentication: Bearer device_id
         Body: {
-            "device_id": "device HHID",
             "anon_id": "uuid",
             "content": "Post content",
             "latitude": 43.4723,
@@ -173,18 +174,17 @@ def init_routes(app):
         }
         Returns: 201 with post data
         """
+        auth = request.headers.get('Authorization')
+        if not authenticate(auth):
+            return jsonify({"error": "Unauthorized"}), 401
+
         data = request.get_json()
 
         # Validate required fields
-        required_fields = ['device_id', 'anon_id', 'content', 'latitude', 'longitude']
+        required_fields = ['anon_id', 'content', 'latitude', 'longitude']
         for field in required_fields:
             if field not in data:
                 return jsonify({"error": f"Missing required field: {field}"}), 400
-
-        device_id = data['device_id']
-        verified, _ = verify_device_email(device_id)
-        if not verified:
-            return jsonify({"error": "Device email not verified"}), 403
 
         anon_id = data['anon_id']
         content = data['content'].strip()
@@ -225,8 +225,8 @@ def init_routes(app):
     def get_posts():
         """
         Get posts near user location
+        Authentication: Bearer device_id
         Body: {
-            "device_id": "device HHID",
             "lat": 43.4723,
             "lon": -80.5449,
             "sort": "hot", "new", or "top" (default: "hot"),
@@ -234,14 +234,9 @@ def init_routes(app):
             "offset": pagination offset (default: 0)
         }
         """
-        # Validate device email verification
-        device_id = request.args.get('device_id')
-        if not device_id:
-            return jsonify({"error": "Missing device parameter"}), 400
-
-        verified, _ = verify_device_email(device_id)
-        if not verified:
-            return jsonify({"error": "Device email not verified"}), 403
+        auth = request.headers.get('Authorization')
+        if not authenticate(auth):
+            return jsonify({"error": "Unauthorized"}), 401
 
         # Get query parameters
         try:
@@ -292,7 +287,15 @@ def init_routes(app):
 
     @app.route('/api/post/<post_id>', methods=['GET'])
     def get_post(post_id):
-        """Get a single post by ID"""
+        """
+        Get a single post by ID
+        Authentication: Bearer device_id
+        Returns: 200 with post data
+        """
+        auth = request.headers.get('Authorization')
+        if not authenticate(auth):
+            return jsonify({"error": "Unauthorized"}), 401
+
         try:
             post = get_post_by_id(post_id)
 
@@ -327,22 +330,21 @@ def init_routes(app):
     def create_new_reply(post_id):
         """
         Create a reply to a post
+        Authentication: Bearer device_id
         Body: {
-            "device_id": "device HHID",
             "anon_id": "uuid",
             "content": "Reply content"
         }
         Returns: 201 with reply data
         """
+        auth = request.headers.get('Authorization')
+        if not authenticate(auth):
+            return jsonify({"error": "Unauthorized"}), 401
+
         data = request.get_json()
 
         if not data or 'device_id' not in data or 'anon_id' not in data or 'content' not in data:
             return jsonify({"error": "Missing device_id, anon_id, or content"}), 400
-
-        device_id = data['device_id']
-        verified, _ = verify_device_email(device_id)
-        if not verified:
-            return jsonify({"error": "Device email not verified"}), 403
 
         anon_id = data['anon_id']
         content = data['content'].strip()
@@ -370,9 +372,17 @@ def init_routes(app):
         except Exception as e:
             return jsonify({"error": f"Failed to create reply: {str(e)}"}), 500
 
-    @app.route('/api/replies/<int:post_id>', methods=['GET'])
+    @app.route('/api/replies/<post_id>', methods=['GET'])
     def get_replies(post_id):
-        """Get all replies for a post"""
+        """
+        Get all replies for a post
+        Authentication: Bearer device_id
+        Returns: 200 with list of replies
+        """
+        auth = request.headers.get('Authorization')
+        if not authenticate(auth):
+            return jsonify({"error": "Unauthorized"}), 401
+
         try:
             replies = get_replies_for_post(post_id)
 
@@ -401,22 +411,21 @@ def init_routes(app):
     def vote_on_post(post_id):
         """
         Vote on a post
+        Authentication: Bearer device_id
         Body: {
-            "device_id": "device HHID",
             "anon_id": "uuid",
             "vote_type": true/false  (true = upvote, false = downvote)
         }
         Returns: 201 with updated score
         """
+        auth = request.headers.get('Authorization')
+        if not authenticate(auth):
+            return jsonify({"error": "Unauthorized"}), 401
+
         data = request.get_json()
 
-        if not data or 'device_id' not in data or 'anon_id' not in data or 'vote_type' not in data:
-            return jsonify({"error": "Missing device_id, anon_id, or vote_type"}), 400
-
-        device_id = data['device_id']
-        verified, _ = verify_device_email(device_id)
-        if not verified:
-            return jsonify({"error": "Device email not verified"}), 403
+        if 'anon_id' not in data or 'vote_type' not in data:
+            return jsonify({"error": "Missing anon_id or vote_type"}), 400
 
         anon_id = data['anon_id']
         vote_type = data['vote_type']
@@ -449,22 +458,21 @@ def init_routes(app):
     def flag_post(post_id):
         """
         Flag a post for moderation
+        Authentication: Bearer device_id
         Body: {
-            "device_id": "device HHID",
             "anon_id": "uuid",
             "reason": "spam|indecency|illegal|other"
         }
         Returns: 201 with flag data
         """
+        auth = request.headers.get('Authorization')
+        if not authenticate(auth):
+            return jsonify({"error": "Unauthorized"}), 401
+
         data = request.get_json()
 
-        if not data or 'device_id' not in data or 'anon_id' not in data or 'reason' not in data:
+        if 'anon_id' not in data or 'reason' not in data:
             return jsonify({"error": "Missing anon_id or reason"}), 400
-
-        device_id = data['device_id']
-        verified, _ = verify_device_email(device_id)
-        if not verified:
-            return jsonify({"error": "Device email not verified"}), 403
 
         anon_id = data['anon_id']
         reason = data['reason']

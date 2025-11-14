@@ -125,11 +125,18 @@ def confirm_token(token_plain: str) -> tuple[bool, str]:
 
 def verify_device_email(device_id: str):
     """Check if the device has a verified email."""
-    device_id_hash = _hash_token(device_id)
+    device_id_hash = _sha256_hash(device_id)
     verification = Verification.query.get(device_id_hash)
     if not verification or not verification.verified:
         return False, None
     return True, verification.email
+
+def authenticate(token: str):
+    """Authenticate device by token"""
+    if not token or token.startswith('Bearer '):
+        return False
+    device_id = token.split(' ')[1]
+    return verify_device_email(device_id)[0]
 
 
 # ============================================================================
