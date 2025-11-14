@@ -456,7 +456,39 @@ User stories for CampusYap MVP organized across 4 one-week sprints. Each story i
 
 ---
 
-**Sprint 3 Total:** 22 points (3× P1 business critical for core interactions, 3× P2 high for replies and rate limiting)
+### US-3.7: Implement Session and Refresh Tokens
+**As a** backend developer  
+**I want** to implement JWT-based authentication with session and refresh tokens  
+**So that** API requests are secure and we eliminate the current insecure client-side UUID approach
+
+**Story Points:** 5  
+**Priority:** P1  
+**Assignee:** Sean
+
+**Acceptance Criteria:**
+- [ ] Replace current UUID-based auth with JWT tokens
+- [ ] POST `/api/confirm/<token>` returns both access token (15 min expiry) and refresh token (7 day expiry)
+- [ ] Access token contains claims: anon_id, email_hash, exp, iat
+- [ ] All authenticated endpoints (POST `/api/post`, `/api/vote`, `/api/reply`, `/api/flag`) require valid access token in Authorization header
+- [ ] POST `/api/refresh` endpoint accepts refresh token and returns new access token
+- [ ] Refresh tokens stored in database with revocation support
+- [ ] Invalid/expired tokens return 401 Unauthorized with appropriate error message
+- [ ] Token verification middleware extracts anon_id from JWT claims
+- [ ] Unit tests for token generation, validation, expiry, and refresh flow
+- [ ] Documentation updated with authentication flow and header format
+
+**Technical Notes:**
+- Use PyJWT library for token generation and validation
+- Store JWT secret in environment variable (JWT_SECRET_KEY)
+- Use HS256 algorithm for signing
+- Refresh token: store hashed version in DB with user mapping
+- Authorization header format: `Bearer <access_token>`
+- On refresh, optionally rotate refresh token for enhanced security
+- Consider adding jti (JWT ID) claim for token revocation tracking
+
+---
+
+**Sprint 3 Total:** 27 points (4× P1 business critical for core interactions and security, 2× P2 high for replies and rate limiting)
 
 ---
 
@@ -697,9 +729,9 @@ Expand to other universities
 |--------|-------|--------|---------|
 | Sprint 1 | Backend Foundation | 20 | 5 stories (US-1.1 to US-1.5) |
 | Sprint 2 | Android UI & Feed | 20 | 6 stories (US-2.1 to US-2.6) |
-| Sprint 3 | Interactions (Vote, Post, Reply) | 22 | 6 stories (US-3.1 to US-3.6) |
+| Sprint 3 | Interactions (Vote, Post, Reply) | 27 | 7 stories (US-3.1 to US-3.7) |
 | Sprint 4 | Moderation & Testing | 23 | 8 stories (US-4.1 to US-4.8) |
-| **Total** | **MVP Complete** | **85** | **26 stories** |
+| **Total** | **MVP Complete** | **90** | **27 stories** |
 
 **Notes:**
 - Slightly over typical capacity (60-65 points for 5-person team)
