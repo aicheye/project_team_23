@@ -1,5 +1,5 @@
 from .models import db, Verification, Post, Reply, Vote, Flag
-from datetime import datetime, UTC, timedelta
+from datetime import datetime, timezone, timedelta
 import hashlib
 import secrets
 import mailtrap
@@ -69,7 +69,7 @@ def create_verification_record(device_id: str, email: str) -> str:
     token = _generate_token()
     token_hash = _sha256_hash(token)
     expire_minutes = int(current_app.config.get('VERIFICATION_EXPIRE_MINUTES', 15))
-    expires_at = datetime.now(UTC) + timedelta(minutes=expire_minutes)
+    expires_at = datetime.now(timezone.utc) + timedelta(minutes=expire_minutes)
 
     # Upsert behavior: try to find existing by device or email
     verification = None
@@ -83,7 +83,7 @@ def create_verification_record(device_id: str, email: str) -> str:
         verification.email = email
         verification.token = token_hash
         verification.verified = False
-        verification.created_at = datetime.now(UTC)
+        verification.created_at = datetime.now(timezone.utc)
         verification.expires_at = expires_at
     else:
         verification = Verification(
@@ -104,14 +104,14 @@ def confirm_token(token_plain: str) -> tuple[bool, str]:
     Returns (success: bool, message_or_session_token: str)
     """
     token_hash = _sha256_hash(token_plain)
-    now = datetime.now(UTC)
+    now = datetime.now(timezone.utc)
 
     verification = Verification.query.filter_by(token=token_hash).first()
     if not verification:
         return False, "Invalid token"
 
     expires_at = verification.expires_at
-    expires_at = expires_at.replace(tzinfo=UTC) if expires_at.tzinfo is None else expires_at
+    expires_at = expires_at.replace(tzinfo=timezone.utc) if expires_at.tzinfo is None else expires_at
     if verification.expires_at and expires_at < now:
         return False, "Token expired"
 
