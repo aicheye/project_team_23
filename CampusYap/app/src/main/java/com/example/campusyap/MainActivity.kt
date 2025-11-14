@@ -70,35 +70,10 @@ fun CampusYapApp() {
         }
     ) {
         Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-            MainContent(
+            Text(
+                text = "CampusYap",
                 modifier = Modifier.padding(innerPadding)
             )
-        }
-    }
-}
-
-// New composable that contains the greeting and a button to clear verification
-@Composable
-fun MainContent(name: String = "Android", modifier: Modifier = Modifier) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-
-    Column(modifier = modifier.padding(16.dp)) {
-        Greeting(name = name, modifier = Modifier)
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        Button(onClick = {
-            scope.launch {
-                try {
-                    PreferencesManager(context).setVerified(false)
-                    Toast.makeText(context, "Verification cleared", Toast.LENGTH_SHORT).show()
-                } catch (e: Exception) {
-                    Toast.makeText(context, "Failed to clear verification: ${'$'}{e.message}", Toast.LENGTH_LONG).show()
-                }
-            }
-        }) {
-            Text("Set verified = false")
         }
     }
 }
@@ -118,12 +93,4 @@ fun Greeting(name: String, modifier: Modifier = Modifier) {
         text = "Hello ${'$'}name!",
         modifier = modifier
     )
-}
-
-@Preview(showBackground = true)
-@Composable
-fun GreetingPreview() {
-    CampusYapTheme {
-        MainContent("Android")
-    }
 }

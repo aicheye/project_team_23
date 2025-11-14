@@ -3,11 +3,11 @@ package com.example.campusyap.data.preferences
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
-import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.util.UUID
 
@@ -17,37 +17,19 @@ class PreferencesManager(private val context: Context) {
 
     companion object {
         private val DEVICE_ID_KEY = stringPreferencesKey("device_id")
-        private val IS_VERIFIED_KEY = booleanPreferencesKey("is_verified")
         private val USER_EMAIL_KEY = stringPreferencesKey("user_email")
     }
 
-    val deviceId: Flow<String> = context.dataStore.data.map { preferences ->
-        preferences[DEVICE_ID_KEY] ?: ""
-    }
-
-    val isVerified: Flow<Boolean> = context.dataStore.data.map { preferences ->
-        preferences[IS_VERIFIED_KEY] ?: false
-    }
-
-    val userEmail: Flow<String> = context.dataStore.data.map { preferences ->
-        preferences[USER_EMAIL_KEY] ?: ""
-    }
-
     suspend fun getOrCreateDeviceId(): String {
-        var id = ""
-        context.dataStore.edit { preferences ->
-            id = preferences[DEVICE_ID_KEY] ?: run {
-                val newId = UUID.randomUUID().toString()
-                preferences[DEVICE_ID_KEY] = newId
-                newId
+        val currentId = context.dataStore.data.map { it[DEVICE_ID_KEY] }.first()
+        return if (currentId != null) {
+            currentId
+        } else {
+            val newId = UUID.randomUUID().toString()
+            context.dataStore.edit {
+                it[DEVICE_ID_KEY] = newId
             }
-        }
-        return id
-    }
-
-    suspend fun setVerified(verified: Boolean) {
-        context.dataStore.edit { preferences ->
-            preferences[IS_VERIFIED_KEY] = verified
+            newId
         }
     }
 
@@ -57,11 +39,7 @@ class PreferencesManager(private val context: Context) {
         }
     }
 
-    suspend fun clearVerification() {
-        context.dataStore.edit { preferences ->
-            preferences[IS_VERIFIED_KEY] = false
-            preferences[USER_EMAIL_KEY] = ""
-        }
+    val userEmail: Flow<String> = context.dataStore.data.map {
+        it[USER_EMAIL_KEY] ?: ""
     }
 }
-

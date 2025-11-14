@@ -34,14 +34,16 @@ class VerificationViewModel(
 
     private fun checkVerificationStatus() {
         viewModelScope.launch {
-            preferencesManager.isVerified.collect { isVerified ->
-                if (_uiState.value is VerificationUiState.Initial) {
-                    _uiState.value = if (isVerified) {
-                        VerificationUiState.Success
-                    } else {
-                        VerificationUiState.EmailEntry
-                    }
+            try {
+                val deviceId = preferencesManager.getOrCreateDeviceId()
+                val response = repository.checkVerificationStatus(deviceId)
+                if (response.isSuccessful && response.body()?.verified == true) {
+                    _uiState.value = VerificationUiState.Success
+                } else {
+                    _uiState.value = VerificationUiState.EmailEntry
                 }
+            } catch (e: Exception) {
+                _uiState.value = VerificationUiState.EmailEntry
             }
         }
     }
@@ -90,7 +92,6 @@ class VerificationViewModel(
                 val response = repository.confirmVerification(token)
 
                 if (response.isSuccessful && response.body()?.verified == true) {
-                    preferencesManager.setVerified(true)
                     _uiState.value = VerificationUiState.Success
                 } else {
                     val errorBody = response.errorBody()?.string()
@@ -112,8 +113,7 @@ class VerificationViewModel(
     }
 
     private fun isValidEmail(email: String): Boolean {
-        val emailPattern = "[a-zA-Z0-9._-]+@(uwaterloo\\.ca|mylaurier\\.ca)"
-        return email.matches(emailPattern.toRegex())
+        val emailPattern = Regex("[a-zA-Z0-9._-]+@(uwaterloo.ca|mylaurier.ca)")
+        return email.matches(emailPattern)
     }
 }
-

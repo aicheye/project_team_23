@@ -15,5 +15,8 @@ class VerificationRepository(private val apiService: CampusYapApiService) {
     suspend fun confirmVerification(token: String): Response<ConfirmResponse> {
         return apiService.confirmVerification(token)
     }
-}
 
+    suspend fun checkVerificationStatus(deviceId: String): Response<ConfirmResponse> {
+        return apiService.checkVerificationStatus(deviceId)
+    }
+}

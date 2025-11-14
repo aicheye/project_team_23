@@ -20,5 +20,9 @@ interface CampusYapApiService {
     suspend fun confirmVerification(
         @Path("token") token: String
     ): Response<ConfirmResponse>
-}
 
+    @GET("/api/verify/{deviceId}")
+    suspend fun checkVerificationStatus(
+        @Path("deviceId") deviceId: String
+    ): Response<ConfirmResponse>
+}
