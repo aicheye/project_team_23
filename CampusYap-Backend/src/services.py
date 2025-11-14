@@ -98,7 +98,7 @@ def create_verification_record(device_id: str, email: str) -> str:
     return token
 
 
-def confirm_token(token_plain: str) -> tuple[bool, str]:
+def confirm_token(token_plain: str) -> tuple[bool, str] | tuple[bool, dict[str, str]]:
     """Validate the provided token (plain), mark email verified and return a session token string.
 
     Returns (success: bool, message_or_session_token: str)
@@ -108,19 +108,23 @@ def confirm_token(token_plain: str) -> tuple[bool, str]:
 
     verification = Verification.query.filter_by(token=token_hash).first()
     if not verification:
-        return False, "Invalid token"
+        return False, 'Invalid token'
 
     expires_at = verification.expires_at
     expires_at = expires_at.replace(tzinfo=timezone.utc) if expires_at.tzinfo is None else expires_at
     if verification.expires_at and expires_at < now:
-        return False, "Token expired"
+        return False, 'Token expired'
 
     # mark verified
     verification.verified = True
     verification.token = None  # Invalidate token
     db.session.commit()
 
-    return True, str(verification.device_id)  # Using device as session token for simplicity
+    return (True,
+            {
+                'device_id': str(verification.device_id),
+                'email': str(verification.email)}
+            )
 
 
 def verify_device_email(device_id: str):

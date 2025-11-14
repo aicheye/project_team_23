@@ -144,25 +144,23 @@ Request a verification token for a university email address.
 ---
 
 ### 4. Confirm Email Verification
-**GET** `/api/confirm/<token>?email=user@uwaterloo.ca`
+**GET** `/api/confirm/<token>`
 
 Confirm email verification using the token sent via email.
 
 #### URL Parameters
 - `token` (string, required): Verification token from email
 
-#### Query Parameters
-- `email` (string, required): Email address being verified
-
 #### Example
 ```
-GET /api/confirm/123456?email=user@uwaterloo.ca
+GET /api/confirm/123456
 ```
 
 #### Success Response
 ```json
 {
   "message": "Email verified successfully",
+  "device_id": "550e8400-e29b-41d4-a716-446655440000",
   "email": "user@uwaterloo.ca",
   "verified": true
 }
