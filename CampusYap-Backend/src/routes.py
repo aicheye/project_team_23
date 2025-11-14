@@ -134,7 +134,7 @@ def init_routes(app):
         # confirm successful
         return jsonify({
             "message": "Email verified successfully",
-            "email": result.get('email'),
+            "email": result,
             "verified": success
         }), 200
 

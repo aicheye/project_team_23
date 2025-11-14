@@ -199,7 +199,7 @@ GET /api/verify/550e8400-e29b-41d4-a716-446655440000
 #### Response
 ```json
 {
-  "device_id": "550e8400-e29b-41d4-a716-446655440000",
+  "message": "Device verified",
   "email": "user@uwaterloo.ca",
   "verified": true
 }
