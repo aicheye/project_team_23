@@ -17,6 +17,10 @@ from .services import (
 from .models import db
 from datetime import datetime, timezone
 import re
+import sys
+import git
+import os
+import platform
 
 ALLOWED_DOMAINS = {'uwaterloo.ca', 'mylaurier.ca'}
 
@@ -31,10 +35,20 @@ def init_routes(app):
     @app.route('/')
     def index():
         """Health check endpoint"""
+        repo = git.Repo(os.getcwd().replace('/CampusYap-Backend', ''))
+
         return jsonify({
             "service": "CampusYap API",
+            "python": sys.version,
+            "platform": platform.platform(),
+            "git": {
+                "branch": repo.active_branch.name,
+                "commit": repo.head.commit.hexsha,
+                "commit message": repo.head.commit.message.strip(),
+                "author": repo.head.commit.author.name,
+                "timestamp": datetime.fromtimestamp(repo.head.commit.committed_date, timezone.utc).isoformat()
+            },
             "status": "running",
-            "version": "1.0.0",
             "timestamp": datetime.now(timezone.utc).isoformat()
         }), 200
 
