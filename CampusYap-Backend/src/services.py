@@ -96,32 +96,45 @@ def _check_rate_limit(anon_id_hash, max_posts=10, window_hours=1):
 # VERIFICATION SERVICES
 # ============================================================================
 
+# ============================================================================
+# VERIFICATION SERVICES
+# ============================================================================
+
 def create_verification_record(email, device_id):
     """
-    Create or update verification record
+    Create or update verification record anchored to the device_id.
     Returns: (token, expires_at) tuple
     """
-    # TODO: Sprint 1 - US-1.3 (Email Verification Backend)
     token = _generate_pin()
     token_hash = _sha256_hash(token)
     expires_at = datetime.now(timezone.utc) + timedelta(minutes=15)
+    device_id_hash = _sha256_hash(device_id)
 
-    # Check if verification already exists
-    verification = Verification.query.filter_by(email=email).first()
+    # If a user verifies with an email already on *another* device,
+    # we "move" the email by deleting the old device's record.
+    # This allows a user to verify a new phone, for example.
+    old_verification = Verification.query.filter_by(email=email).first()
+    if old_verification and old_verification.device_id != device_id_hash:
+        db.session.delete(old_verification)
+        db.session.commit() # Commit the deletion
+
+    # Find the verification record by its primary key (device_id_hash)
+    verification = Verification.query.get(device_id_hash)
 
     if verification:
-        # Update existing
+        # Update existing record for this device
+        verification.email = email
         verification.token = token_hash
-        verification.device_id = device_id
         verification.expires_at = expires_at
         verification.verified = False
     else:
-        # Create new
+        # Create new record for this device
         verification = Verification(
+            device_id=device_id_hash,
             email=email,
             token=token_hash,
-            device_id=device_id,
-            expires_at=expires_at
+            expires_at=expires_at,
+            verified=False # Start as unverified
         )
         db.session.add(verification)
 
@@ -129,13 +142,15 @@ def create_verification_record(email, device_id):
     return token, expires_at
 
 
-def confirm_token(email, token):
+def confirm_token(device_id, token):
     """
-    Verify token and mark email as verified
+    Verify token for a specific device_id
     Returns: True if successful, False otherwise
     """
-    # TODO: Sprint 1 - US-1.3 (Email Verification Backend)
-    verification = Verification.query.filter_by(email=email).first()
+    device_id_hash = _sha256_hash(device_id)
+    
+    # Find the record by its Primary Key
+    verification = Verification.query.get(device_id_hash)
 
     if not verification:
         return False
@@ -156,17 +171,21 @@ def confirm_token(email, token):
 
     return True
 
-def verify_device_email(device_id):
-    """Check if email is verified"""
-    verification = Verification.query.filter_by(device_id=_sha256_hash(device_id)).first()
-    return verification and verification.verified, verification.email if verification else None
+def verify_device_id(device_id):
+    """Check if device is verified"""
+    # Use .get() for Primary Key lookup, it's faster
+    verification = Verification.query.get(_sha256_hash(device_id))
+    return (verification and verification.verified, verification.email if verification else None)
 
 def authenticate(token: str):
     """Authenticate device by token"""
-    if (not token or token.startswith('Bearer ')):
+    if not (token and token.startswith('Bearer ')):
         return False
     device_id = token.split(' ')[1]
-    return verify_device_email(device_id)[0]
+    
+    # verify_device_id returns (bool, email)
+    # We just need the boolean status
+    return verify_device_id(device_id)[0]
 
 
 # ============================================================================
@@ -192,7 +211,7 @@ def create_post(anon_id, content, latitude, longitude):
         raise ValueError("Location outside campus.")
 
     if not _check_rate_limit(anon_id_hash):
-        raise ValueError("Too many posts in the time limit. Maximum 10 hours.")
+        raise ValueError("Too many posts. You can post a maximum of 10 times per hour.")
 
     post = Post(
         anon_id=_sha256_hash(anon_id),

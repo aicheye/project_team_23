@@ -62,7 +62,7 @@ class Post(db.Model):
     __tablename__ = 'posts'
 
     id = db.Column(db.Uuid, primary_key=True, default=uuid.uuid4, nullable=False)
-    anon_id = db.Column(db.Uuid, nullable=False)
+    anon_id = db.Column(db.String(64), nullable=False)
     content = db.Column(db.Text, nullable=False)
     latitude = db.Column(db.Float, nullable=True)  # round to 2 dp
     longitude = db.Column(db.Float, nullable=True)
