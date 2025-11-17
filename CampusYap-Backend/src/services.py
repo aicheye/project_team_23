@@ -163,7 +163,7 @@ def verify_device_email(device_id):
 
 def authenticate(token: str):
     """Authenticate device by token"""
-    if not token or token.startswith('Bearer '):
+    if (not token or token.startswith('Bearer ')):
         return False
     device_id = token.split(' ')[1]
     return verify_device_email(device_id)[0]
@@ -192,7 +192,7 @@ def create_post(anon_id, content, latitude, longitude):
         raise ValueError("Location outside campus.")
 
     if not _check_rate_limit(anon_id_hash):
-        raise ValueError("Too many posts in the time limit. Maximum 10 hours per hour.")
+        raise ValueError("Too many posts in the time limit. Maximum 10 hours.")
 
     post = Post(
         anon_id=_sha256_hash(anon_id),

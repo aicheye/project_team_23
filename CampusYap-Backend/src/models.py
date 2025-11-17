@@ -40,7 +40,7 @@ class Verification(db.Model):
     token = db.Column(db.String(64), nullable=True)  # SHA-256 key
     verified = db.Column(db.Boolean, default=False, nullable=False)
     created_at = db.Column(db.DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False)
-    expires_at = db.Column(db.DateTime(timezone=False), nullable=False)
+    expires_at = db.Column(db.DateTime(timezone=True), nullable=False)
 
     __table_args__ = (
         CheckConstraint(
@@ -173,7 +173,7 @@ class Flag(db.Model):
 
 
 def _ensure_timezone(target, context):
-    for field in ("created_at", "updated_at"):
+    for field in ("created_at", "updated_at", "expires_at"):
         dt = getattr(target, field, None)
         if isinstance(dt, datetime) and dt.tzinfo is None:
             setattr(target, field, dt.replace(tzinfo=timezone.utc))

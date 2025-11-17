@@ -172,21 +172,29 @@ def init_routes(app):
         Returns: 201 with post data
         """
         auth = request.headers.get('Authorization')
-        if not authenticate(auth):
+        if (not authenticate(auth) or auth.startswith('Bearer ')):
             return jsonify({"error": "Unauthorized"}), 401
+        
+        device_id = auth.split(' ')[1]
+        verified, email = verify_device_email(device_id)
+        if not verified:
+           return jsonify({"error": "Device not verified"}), 401
 
         data = request.get_json()
+        required = ['content', 'longitude', 'latitude']
 
         # Validate required fields
-        required_fields = ['anon_id', 'content', 'latitude', 'longitude']
-        for field in required_fields:
+        for field in required:
             if field not in data:
                 return jsonify({"error": f"Missing required field: {field}"}), 400
 
-        anon_id = data['anon_id']
         content = data['content'].strip()
-        latitude = float(data['latitude'])
-        longitude = float(data['longitude'])
+    
+        try:
+            latitude = float(data['latitude'])
+            longitude = float(data['longitude'])
+        except (ValueError, TypeError):
+            return jsonify({"error" : "Invalid coordinates"}), 400
 
         # Validate content length
         if len(content) == 0 or len(content) > 200:
@@ -195,12 +203,9 @@ def init_routes(app):
         # Validate coordinates
         if not (-90 <= latitude <= 90) or not (-180 <= longitude <= 180):
             return jsonify({"error": "Invalid coordinates"}), 400
-
-        # TODO: Validate location within campus radius (Sprint 2)
-        # For now, accept all coordinates
-
+        
         try:
-            post = create_post(anon_id, content, latitude, longitude)
+            post = create_post(device_id, content, latitude, longitude)
 
             return jsonify({
                 "message": "Post created successfully",
@@ -214,7 +219,10 @@ def init_routes(app):
                     "reply_count": post.reply_count
                 }
             }), 201
-
+        
+        # TODO: Validate location within campus radius (Sprint 2)
+        # For now, accept all coordinates
+        
         except Exception as e:
             return jsonify({"error": f"Failed to create post: {str(e)}"}), 500
 
