@@ -1,8 +1,19 @@
 from .models import db, Verification, Post, Reply, Vote, Flag
 from datetime import datetime, timezone, timedelta
+from math import *
 import hashlib
 import secrets
 
+# ============================================================================
+# CAMPUS COORDINATES
+# ============================================================================
+
+CAMPUS_LOCATIONS = {
+    'uwaterloo': {'lat': 43.4723, 'lon': -80.5449, 'name': 'University of Waterloo'},
+    'laurier': {'lat': 43.4747, 'lon': -80.5255, 'name': 'Wilfrid Laurier University'}
+}
+
+CAMPUS_RADIUS_KM = 10.0
 
 # ============================================================================
 # HELPER FUNCTIONS
@@ -17,6 +28,69 @@ def _generate_pin():
     """Generate 6-digit verification token"""
     return ''.join([str(secrets.randbelow(10)) for _ in range(6)])
 
+def _haversine_distance(lat1, lon1, lat2, lon2):
+    """
+    haversine_distance(lat1, lon1, lat2, lon2)
+    Calculate distance between two points on the Earth using the Haversine formula.
+    
+    arguments:  lat1, lon1 are coordinates of point 1
+                lat2, long2 are coordinates of point 2
+
+    returns: distance in km
+    """
+    R = 6371.0 # earth radius in km
+
+    # Convert degrees to radians
+    lat1_rad = radians(lat1)
+    lon1_rad = radians(lon1)
+    lat2_rad = radians(lat2)
+    lon2_rad = radians(lon2)
+
+    dlat = lat2_rad - lat1_rad
+    dlon = lon2_rad - lon1_rad
+
+    # Here's the formula =-)
+    a = sin(dlat / 2) ** 2 + cos(lat1_rad) * cos(lat2_rad) * sin(dlon / 2)**2
+    c = 2 * asin(sqrt(a))
+
+    return (R * c)
+
+def _is_in_geofence(latitude, longitude):
+    """
+    is_in_geofence(latitude, longitude)
+    Checks if user coordinates are within campus bounds.
+
+    arguments: user's position in latitude and longitude
+    returns: boolean, depending if the user is in bounds or not
+    """
+    for campus_key, campus in CAMPUS_LOCATIONS.items():
+        distance = _haversine_distance(
+            latitude, longitude,
+            campus['lat'], campus['lon']
+        )
+        if (distance <= CAMPUS_RADIUS_KM):
+            return True
+    return False
+
+def _check_rate_limit(anon_id_hash, max_posts=10, window_hours=1):
+    """
+    check_rate_limit()
+    Checks if a user has exceeded their post rate limit.
+
+    arguments:
+    anon_id_hash: hashed anonymous id
+    max_posts = maximum posts allowed, default is 10
+    window_hours = time window in hours, default is 1hr
+
+    returns: True/False depending on the time limit
+    """
+    cutoff_time = datetime.now(timezone.utc) - timedelta(hours=window_hours)
+    recent_posts = Post.query.filter(
+        Post.anon_id == anon_id_hash,
+        Post.created_at >= cutoff_time
+    ).count()
+
+    return (recent_posts < max_posts)
 
 # ============================================================================
 # VERIFICATION SERVICES
@@ -101,10 +175,25 @@ def authenticate(token: str):
 
 def create_post(anon_id, content, latitude, longitude):
     """
-    Create a new post
-    Returns: Post object
+    Create a new post with validation
+    Args:
+        anon_id: unhashed anonymous id (will be hashed and served buffet style)
+        content: Post content (1-200 chars)
+        latitude: Post latitude
+        longitutde: Post longitude
+    
+    Returns: Post object on success
+    Raises: ValueError for validation features
     """
-    # TODO: Sprint 1 - US-1.4 (Create Post Endpoint)
+
+    anon_id_hash = _sha256_hash(anon_id)
+
+    if not _is_in_geofence(latitude, longitude):
+        raise ValueError("Location outside campus.")
+
+    if not _check_rate_limit(anon_id_hash):
+        raise ValueError("Too many posts in the time limit. Maximum 10 hours per hour.")
+
     post = Post(
         anon_id=_sha256_hash(anon_id),
         content=content,
