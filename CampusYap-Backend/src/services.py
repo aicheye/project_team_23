@@ -1,6 +1,6 @@
 from .models import db, Verification, Post, Reply, Vote, Flag
 from datetime import datetime, timezone, timedelta
-from sqlalchemy import func
+from sqlalchemy import func, desc
 import hashlib
 import secrets
 import math
@@ -100,7 +100,7 @@ def verify_device_email(device_id):
 
 def authenticate(token: str):
     """Authenticate device by token"""
-    if not token or token.startswith('Bearer '):
+    if not token or not token.startswith('Bearer '):
         return False
     device_id = token.split(' ')[1]
     return verify_device_email(device_id)[0]
@@ -153,14 +153,16 @@ def get_posts_by_location(user_lat, user_lon, radius_km=10, sort='hot', limit=20
         func.sin(func.radians(Post.latitude))
     )
 
-    query = Post.query.filter(distance <= radius_km, hidden=False)
+    query = Post.query.filter(distance <= radius_km)
 
     if sort == 'new':
         query = query.order_by(Post.created_at.desc())
     elif sort == 'top':
         query = query.order_by(Post.score.desc(), Post.created_at.desc())
+
     else:  # 'hot'
-        query = query.order_by(Post.rank_score.desc(), Post.created_at.desc())
+        # Use sqlalchemy.desc() on the hybrid attribute to ensure a SQL expression is produced
+        query = query.order_by(desc(Post.rank_score), Post.created_at.desc())
 
     posts = query.limit(limit).offset(offset).all()
     return posts

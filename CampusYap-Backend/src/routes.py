@@ -224,7 +224,7 @@ def init_routes(app):
         """
         Get posts near user location
         Authentication: Bearer device_id
-        Body: {
+        Params: {
             "lat": 43.4723,
             "lon": -80.5449,
             "sort": "hot", "new", or "top" (default: "hot"),
@@ -268,7 +268,7 @@ def init_routes(app):
             posts_data = []
             for post in posts:
                 posts_data.append({
-                    "id": post.id,
+                    "id": str(post.id),
                     "content": post.content,
                     "latitude": post.latitude,
                     "longitude": post.longitude,
