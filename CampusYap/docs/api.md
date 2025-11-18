@@ -316,8 +316,8 @@ Expected: `201 Created` with post details
 
 ### 6. Test Geofence (Failure)
 ```bash
-curl -X "$BASE_URL/api/post" \
-  -H "Authorization: Bearer $DEVICE_ID$" \
+curl -X POST "$BASE_URL/api/post" \
+  -H "Authorization: Bearer $DEVICE_ID" \
   -H "Content-Type: application/json" \
   -d '{
     "content": "I am in Nathan Phillips Square, downtown Toronto, nowhere close to Waterloo.",
