@@ -1,7 +1,9 @@
 from .models import db, Verification, Post, Reply, Vote, Flag
 from datetime import datetime, timezone, timedelta
+from sqlalchemy import func
 import hashlib
 import secrets
+import math
 
 
 # ============================================================================
@@ -17,6 +19,15 @@ def _generate_pin():
     """Generate 6-digit verification token"""
     return ''.join([str(secrets.randbelow(10)) for _ in range(6)])
 
+
+def haversine_float(lat1, lon1, lat2, lon2):
+    R = 6371.0
+    lat1, lon1, lat2, lon2 = map(math.radians, [lat1, lon1, lat2, lon2])
+    dlat = lat2 - lat1
+    dlon = lon2 - lon1
+
+    h = math.sin(dlat/2)**2 + math.cos(lat1)*math.cos(lat2)*math.sin(dlon/2)**2
+    return R * 2 * math.atan2(math.sqrt(h), math.sqrt(1 - h))
 
 # ============================================================================
 # VERIFICATION SERVICES
@@ -122,8 +133,7 @@ def create_post(anon_id, content, latitude, longitude):
 def get_posts_by_location(user_lat, user_lon, radius_km=10, sort='hot', limit=20, offset=0):
     """
     Get posts within radius of user location
-    TODO: Sprint 2 - UC-2 (Location-Based Feed) - YOUR JOB!
-    
+
     Args:
         user_lat: User's latitude
         user_lon: User's longitude
@@ -134,20 +144,23 @@ def get_posts_by_location(user_lat, user_lon, radius_km=10, sort='hot', limit=20
     
     Returns: List of Post objects
     """
-    # PLACEHOLDER - Implement Haversine distance formula here
-    # For now, just return all non-hidden posts
-    query = Post.query.filter_by(hidden=False)
+    # Haversine distance calculation
+    distance = 6371 * func.acos(
+        func.cos(func.radians(user_lat)) *
+        func.cos(func.radians(Post.latitude)) *
+        func.cos(func.radians(Post.longitude) - func.radians(user_lon)) +
+        func.sin(func.radians(user_lat)) *
+        func.sin(func.radians(Post.latitude))
+    )
 
-    # TODO: Add geolocation filtering (Haversine formula)
-    # TODO: Add sorting logic
+    query = Post.query.filter(distance <= radius_km, hidden=False)
 
     if sort == 'new':
         query = query.order_by(Post.created_at.desc())
     elif sort == 'top':
         query = query.order_by(Post.score.desc(), Post.created_at.desc())
     else:  # 'hot'
-        # TODO: Implement rank_score sorting
-        query = query.order_by(Post.created_at.desc())
+        query = query.order_by(Post.rank_score.desc(), Post.created_at.desc())
 
     posts = query.limit(limit).offset(offset).all()
     return posts
