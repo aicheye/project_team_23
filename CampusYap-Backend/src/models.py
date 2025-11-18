@@ -41,7 +41,7 @@ class Verification(db.Model):
     token = db.Column(db.String(64), nullable=True)  # SHA-256 key
     verified = db.Column(db.Boolean, default=False, nullable=False)
     created_at = db.Column(db.DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False)
-    expires_at = db.Column(db.DateTime(timezone=False), nullable=False)
+    expires_at = db.Column(db.DateTime(timezone=True), nullable=False)
 
     __table_args__ = (
         CheckConstraint(
@@ -63,7 +63,7 @@ class Post(db.Model):
     __tablename__ = 'posts'
 
     id = db.Column(db.Uuid, primary_key=True, default=uuid.uuid4, nullable=False)
-    anon_id = db.Column(db.Uuid, nullable=False)
+    anon_id = db.Column(db.String(64), nullable=False)
     content = db.Column(db.Text, nullable=False)
     latitude = db.Column(db.Float, nullable=True)  # round to 2 dp
     longitude = db.Column(db.Float, nullable=True)
@@ -180,7 +180,7 @@ class Flag(db.Model):
 
 
 def _ensure_timezone(target, context):
-    for field in ("created_at", "updated_at"):
+    for field in ("created_at", "updated_at", "expires_at"):
         dt = getattr(target, field, None)
         if isinstance(dt, datetime) and dt.tzinfo is None:
             setattr(target, field, dt.replace(tzinfo=timezone.utc))

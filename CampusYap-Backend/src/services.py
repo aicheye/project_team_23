@@ -1,10 +1,20 @@
 from .models import db, Verification, Post, Reply, Vote, Flag
 from datetime import datetime, timezone, timedelta
 from sqlalchemy import func, desc
+from math import *
 import hashlib
 import secrets
-import math
 
+# ============================================================================
+# CAMPUS COORDINATES
+# ============================================================================
+
+CAMPUS_LOCATIONS = {
+    'uwaterloo': {'lat': 43.4723, 'lon': -80.5449, 'name': 'University of Waterloo'},
+    'laurier': {'lat': 43.4747, 'lon': -80.5255, 'name': 'Wilfrid Laurier University'}
+}
+
+CAMPUS_RADIUS_KM = 10.0
 
 # ============================================================================
 # HELPER FUNCTIONS
@@ -19,15 +29,82 @@ def _generate_pin():
     """Generate 6-digit verification token"""
     return ''.join([str(secrets.randbelow(10)) for _ in range(6)])
 
+def _haversine_distance(lat1, lon1, lat2, lon2):
+    """
+    haversine_distance(lat1, lon1, lat2, lon2)
+    Calculate distance between two points on the Earth using the Haversine formula.
+
+    arguments:  lat1, lon1 are coordinates of point 1
+                lat2, long2 are coordinates of point 2
+
+    returns: distance in km
+    """
+    R = 6371.0 # earth radius in km
+
+    # Convert degrees to radians
+    lat1_rad = radians(lat1)
+    lon1_rad = radians(lon1)
+    lat2_rad = radians(lat2)
+    lon2_rad = radians(lon2)
+
+    dlat = lat2_rad - lat1_rad
+    dlon = lon2_rad - lon1_rad
+
+    # Here's the formula =-)
+    a = sin(dlat / 2) ** 2 + cos(lat1_rad) * cos(lat2_rad) * sin(dlon / 2)**2
+    c = 2 * asin(sqrt(a))
+
+    return (R * c)
+
+def _is_in_geofence(latitude, longitude):
+    """
+    is_in_geofence(latitude, longitude)
+    Checks if user coordinates are within campus bounds.
+
+    arguments: user's position in latitude and longitude
+    returns: boolean, depending if the user is in bounds or not
+    """
+    for campus_key, campus in CAMPUS_LOCATIONS.items():
+        distance = _haversine_distance(
+            latitude, longitude,
+            campus['lat'], campus['lon']
+        )
+        if (distance <= CAMPUS_RADIUS_KM):
+            return True
+    return False
+
+def _check_rate_limit(anon_id_hash, max_posts=10, window_hours=1):
+    """
+    check_rate_limit()
+    Checks if a user has exceeded their post rate limit.
+
+    arguments:
+    anon_id_hash: hashed anonymous id
+    max_posts = maximum posts allowed, default is 10
+    window_hours = time window in hours, default is 1hr
+
+    returns: True/False depending on the time limit
+    """
+    cutoff_time = datetime.now(timezone.utc) - timedelta(hours=window_hours)
+    recent_posts = Post.query.filter(
+        Post.anon_id == anon_id_hash,
+        Post.created_at >= cutoff_time
+    ).count()
+
+    return (recent_posts < max_posts)
+
+# ============================================================================
+# VERIFICATION SERVICES
+# ============================================================================
 
 def haversine_float(lat1, lon1, lat2, lon2):
     R = 6371.0
-    lat1, lon1, lat2, lon2 = map(math.radians, [lat1, lon1, lat2, lon2])
+    lat1, lon1, lat2, lon2 = map(radians, [lat1, lon1, lat2, lon2])
     dlat = lat2 - lat1
     dlon = lon2 - lon1
 
-    h = math.sin(dlat/2)**2 + math.cos(lat1)*math.cos(lat2)*math.sin(dlon/2)**2
-    return R * 2 * math.atan2(math.sqrt(h), math.sqrt(1 - h))
+    h = sin(dlat/2)**2 + cos(lat1)*cos(lat2)*sin(dlon/2)**2
+    return R * 2 * atan2(sqrt(h), sqrt(1 - h))
 
 # ============================================================================
 # VERIFICATION SERVICES
@@ -35,30 +112,39 @@ def haversine_float(lat1, lon1, lat2, lon2):
 
 def create_verification_record(email, device_id):
     """
-    Create or update verification record
+    Create or update verification record anchored to the device_id.
     Returns: (token, expires_at) tuple
     """
-    # TODO: Sprint 1 - US-1.3 (Email Verification Backend)
     token = _generate_pin()
     token_hash = _sha256_hash(token)
     expires_at = datetime.now(timezone.utc) + timedelta(minutes=15)
+    device_id_hash = _sha256_hash(device_id)
 
-    # Check if verification already exists
-    verification = Verification.query.filter_by(email=email).first()
+    # If a user verifies with an email already on *another* device,
+    # we "move" the email by deleting the old device's record.
+    # This allows a user to verify a new phone, for example.
+    old_verification = Verification.query.filter_by(email=email).first()
+    if old_verification and old_verification.device_id != device_id_hash:
+        db.session.delete(old_verification)
+        db.session.commit() # Commit the deletion
+
+    # Find the verification record by its primary key (device_id_hash)
+    verification = Verification.query.get(device_id_hash)
 
     if verification:
-        # Update existing
+        # Update existing record for this device
+        verification.email = email
         verification.token = token_hash
-        verification.device_id = device_id
         verification.expires_at = expires_at
         verification.verified = False
     else:
-        # Create new
+        # Create new record for this device
         verification = Verification(
+            device_id=device_id_hash,
             email=email,
             token=token_hash,
-            device_id=device_id,
-            expires_at=expires_at
+            expires_at=expires_at,
+            verified=False # Start as unverified
         )
         db.session.add(verification)
 
@@ -66,13 +152,15 @@ def create_verification_record(email, device_id):
     return token, expires_at
 
 
-def confirm_token(email, token):
+def confirm_token(device_id, token):
     """
-    Verify token and mark email as verified
+    Verify token for a specific device_id
     Returns: True if successful, False otherwise
     """
-    # TODO: Sprint 1 - US-1.3 (Email Verification Backend)
-    verification = Verification.query.filter_by(email=email).first()
+    device_id_hash = _sha256_hash(device_id)
+
+    # Find the record by its Primary Key
+    verification = Verification.query.get(device_id_hash)
 
     if not verification:
         return False
@@ -93,17 +181,21 @@ def confirm_token(email, token):
 
     return True
 
-def verify_device_email(device_id):
-    """Check if email is verified"""
-    verification = Verification.query.filter_by(device_id=_sha256_hash(device_id)).first()
-    return verification and verification.verified, verification.email if verification else None
+def verify_device_id(device_id):
+    """Check if device is verified"""
+    # Use .get() for Primary Key lookup, it's faster
+    verification = Verification.query.get(_sha256_hash(device_id))
+    return (verification and verification.verified, verification.email if verification else None)
 
 def authenticate(token: str):
     """Authenticate device by token"""
-    if not token or not token.startswith('Bearer '):
+    if not (token and token.startswith('Bearer ')):
         return False
     device_id = token.split(' ')[1]
-    return verify_device_email(device_id)[0]
+
+    # verify_device_id returns (bool, email)
+    # We just need the boolean status
+    return verify_device_id(device_id)[0]
 
 
 # ============================================================================
@@ -112,10 +204,25 @@ def authenticate(token: str):
 
 def create_post(anon_id, content, latitude, longitude):
     """
-    Create a new post
-    Returns: Post object
+    Create a new post with validation
+    Args:
+        anon_id: unhashed anonymous id (will be hashed and served buffet style)
+        content: Post content (1-200 chars)
+        latitude: Post latitude
+        longitutde: Post longitude
+
+    Returns: Post object on success
+    Raises: ValueError for validation features
     """
-    # TODO: Sprint 1 - US-1.4 (Create Post Endpoint)
+
+    anon_id_hash = _sha256_hash(anon_id)
+
+    if not _is_in_geofence(latitude, longitude):
+        raise ValueError("Location outside campus.")
+
+    if not _check_rate_limit(anon_id_hash):
+        raise ValueError("Too many posts. You can post a maximum of 10 times per hour.")
+
     post = Post(
         anon_id=_sha256_hash(anon_id),
         content=content,
