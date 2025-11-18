@@ -59,3 +59,73 @@
 ---
 
 **Overall Sprint Rating:** ⭐⭐ (2/5)  
+
+
+---
+
+## Next Sprint
+- **Focus:** Complete backlogged user stories and start on new features
+- **Estimated Points:** 20
+- **Action Items Carry-over:** 2
+
+---
+
+**Overall Sprint Rating:** ⭐⭐ (2/5)  
+
+## Sprint Info
+- **Sprint:** 2 | **Dates:** Nov 11 - Nov 18 | **Retrospective Date:** Nov 18
+- **Team:** Matthew, Olivia, Gabriel, Qinkai, Sean
+- **Facilitator:** Matthew
+
+---
+
+## Sprint Summary
+
+| Metric | Planned | Actual |
+|--------|---------|--------|
+| Story Points | 33      | 30      |
+| User Stories | 11      | 8      |
+| Velocity | 15/week | 30/week |
+
+**Sprint Goal:** Complete initial setup and basic features for CampusYap app
+**Goal Achieved:** [X] Yes [ ] Partially [ ] No
+
+---
+
+## What Went Well 🎉
+1. We got started on stories
+2. We set up basic endpoints
+3. We have something to demo
+
+---
+
+## What Didn't Go Well 🤔
+1. We're behind (last sprint we didn't complete any user stories)
+2. 
+3. 
+
+---
+
+## Action Items 💡
+
+| Action                                             | Owner   | Priority | Due Date |
+|----------------------------------------------------|---------|----------|----------|
+| review and merge completed story branches          | All     | 0        | Nov 18   |
+| complete backlogged and upcoming stories           | All     | 0        | Nov 25   |
+|                                                    |         |          |          |
+
+---
+
+## Key Learnings
+- Android UI development sucks
+
+---
+
+## Next Sprint
+- **Focus:** Complete backlogged user stories and start on new features (up to and including sprint 3)
+- **Estimated Points:** 40
+- **Action Items Carry-over:** 1
+
+---
+
+**Overall Sprint Rating:** ⭐⭐⭐ (3/5) 
