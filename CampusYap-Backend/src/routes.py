@@ -220,9 +220,19 @@ def init_routes(app):
             }), 201
         
         except ValueError as ve: # Catch validation errors from service
+            # ADDED: map “Location outside campus.” validation to 403
+            error_message = str(ve)
+            if "Location outside campus." in error_message:
+                return jsonify({"error": error_message}), 403
+            
+            return jsonify({"error": error_message}), 400
+            
+            # ORIGINAL LINE (kept to respect “don’t change existing code”)
             return jsonify({"error": str(ve)}), 400
+        
         except Exception as e:
             return jsonify({"error": f"Failed to create post: {str(e)}"}), 500
+
 
     # --- ADDED ROUTE ---
     @app.route('/api/posts', methods=['GET'])
