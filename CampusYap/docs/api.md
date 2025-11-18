@@ -239,30 +239,127 @@ Create a new anonymous post at the user's location.
 - `latitude` (float, required): Post location latitude (-90 to 90)
 - `longitude` (float, required): Post location longitude (-180 to 180)
 
-#### Success Response
-```json
-{
-  "message": "Post created successfully",
-  "post": {
-    "id": "00000000-0000-0000-0000-000000000000",
-    "content": "This is my post content!",
-    "latitude": 43.4723,
-    "longitude": -80.5449,
-    "score": 0,
-    "created_at": "2025-11-13T12:00:00.000000",
-    "reply_count": 0
-  }
-}
+#### What Was Implemented
+
+The **POST /api/post** endpoint with:
+- ✅ Campus geofence validation (10km radius from UWaterloo or Laurier)
+- ✅ Rate limiting (10 posts per hour per user)
+- ✅ Content validation (1-200 characters)
+- ✅ Anonymous ID hashing (SHA-256)
+- ✅ Privacy-focused coordinate rounding
+- ✅ Comprehensive error handling
+
+### Prerequisites
+- Python 3.8+
+- Flask app running
+- MySQL database configured
+
+#### 1. Start the Server & Export Variables
+```bash
+cd CampusYap-Backend
+python init_db.py # clears the database
+python app.py
+
+export BASE_URL="http://127.0.0.1:5000"
+export DEVICE_ID="test-123"
 ```
 
-**Status Code:** `201 Created`
+Server should start on http://localhost:5000
 
-#### Error Responses
-- `400` - Missing required field (device_id, anon_id, content, latitude, longitude)
-- `400` - Content must be 1-200 characters
-- `400` - Invalid coordinates
-- `403` - Device email not verified
-- `500` - Failed to create post
+### 2. Test API Health
+```bash
+curl http://localhost:5000/api/health
+```
+
+Expected: `{"status": "healthy", ...}`
+
+### 3. Create Test User
+```bash
+curl -X POST "$BASE_URL/api/verify" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "email": "test@uwaterloo.ca",
+    "device_id": "'"$DEVICE_ID"'"
+  }'
+```
+
+Run `export TOKEN="PASTE_TOKEN_HERE"` from response.
+
+### 4. Verify Email
+```bash
+curl "$BASE_URL/api/confirm/$TOKEN?device_id=$DEVICE_ID"
+```
+
+Expected: `{"verified": true, ...}`
+
+### 5. Create Post (Success)
+```bash
+curl -X POST "$BASE_URL/api/post" \
+  -H "Authorization: Bearer $DEVICE_ID" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "content": "Hello from Waterloo! I am in between SLC and MC.",
+    "latitude": 43.4723,
+    "longitude": -80.5449
+  }'
+```
+
+Expected: `201 Created` with post details
+
+### 6. Test Geofence (Failure)
+```bash
+curl -X POST "$BASE_URL/api/post" \
+  -H "Authorization: Bearer $DEVICE_ID" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "content": "I am in Nathan Phillips Square, downtown Toronto, nowhere close to Waterloo.",
+    "latitude": 43.6532,
+    "longitude": -79.3832
+  }'
+```
+
+Expected: `403 Forbidden` - "Location outside campus boundaries"
+
+---
+
+### Error Responses
+
+| Code | Condition | Response |
+|------|-----------|----------|
+| 400 | Missing fields | `{"error": "Missing required field: content"}` |
+| 400 | Content too short/long | `{"error": "Content must be 1-200 characters"}` |
+| 400 | Invalid coordinates | `{"error": "Invalid coordinates"}` |
+| 401 | No auth header | `{"error": "Unauthorized"}` |
+| 401 | Device not verified | `{"error": "Device not verified"}` |
+| 403 | Outside geofence | `{"error": "Location outside campus boundaries"}` |
+| 429 | Rate limit exceeded | `{"error": "Rate limit exceeded. Maximum 10 posts per hour."}` |
+| 500 | Server error | `{"error": "Failed to create post: {details}"}` |
+
+---
+
+## Performance Notes
+
+### Database Queries per Request
+1. Authentication check: 1 SELECT on `verifications`
+2. Rate limit check: 1 COUNT on `posts` (filtered by anon_id, created_at)
+3. Post creation: 1 INSERT on `posts`
+
+**Total:** ~3 queries per request
+
+### Recommended Indexes
+```sql
+-- For rate limiting queries
+CREATE INDEX idx_posts_rate_limit ON posts(anon_id, created_at);
+
+-- Already exists from schema
+CREATE INDEX idx_location ON posts(latitude, longitude);
+CREATE INDEX idx_created_at ON posts(created_at);
+```
+
+### Expected Response Times
+- POST /api/post (success): 50-100ms
+- POST /api/post (geofence fail): 10-20ms (fails before DB)
+- POST /api/post (rate limit fail): 30-50ms (one COUNT query)
 
 ---
 

@@ -1,10 +1,22 @@
 from .models import db, Verification, Post, Reply, Vote, Flag
 from datetime import datetime, timezone, timedelta
+from sqlalchemy import func, desc
+from math import radians, cos, sin, asin, sqrt, atan2
 import hashlib
 import secrets
-import mailtrap
 from flask import current_app
+import mailtrap
 
+# ============================================================================
+# CAMPUS COORDINATES
+# ============================================================================
+
+CAMPUS_LOCATIONS = {
+    'uwaterloo': {'lat': 43.4723, 'lon': -80.5449, 'name': 'University of Waterloo'},
+    'laurier': {'lat': 43.4747, 'lon': -80.5255, 'name': 'Wilfrid Laurier University'}
+}
+
+CAMPUS_RADIUS_KM = 10.0
 
 # ============================================================================
 # HELPER FUNCTIONS
@@ -19,6 +31,82 @@ def _generate_token():
     """Generate 6-digit verification token"""
     return ''.join([str(secrets.randbelow(10)) for _ in range(6)])
 
+def _haversine_distance(lat1, lon1, lat2, lon2):
+    """
+    haversine_distance(lat1, lon1, lat2, lon2)
+    Calculate distance between two points on the Earth using the Haversine formula.
+
+    arguments:  lat1, lon1 are coordinates of point 1
+                lat2, long2 are coordinates of point 2
+
+    returns: distance in km
+    """
+    R = 6371.0 # earth radius in km
+
+    # Convert degrees to radians
+    lat1_rad = radians(lat1)
+    lon1_rad = radians(lon1)
+    lat2_rad = radians(lat2)
+    lon2_rad = radians(lon2)
+
+    dlat = lat2_rad - lat1_rad
+    dlon = lon2_rad - lon1_rad
+
+    # Here's the formula =-)
+    a = sin(dlat / 2) ** 2 + cos(lat1_rad) * cos(lat2_rad) * sin(dlon / 2)**2
+    c = 2 * asin(sqrt(a))
+
+    return (R * c)
+
+def _is_in_geofence(latitude, longitude):
+    """
+    is_in_geofence(latitude, longitude)
+    Checks if user coordinates are within campus bounds.
+
+    arguments: user's position in latitude and longitude
+    returns: boolean, depending if the user is in bounds or not
+    """
+    for campus_key, campus in CAMPUS_LOCATIONS.items():
+        distance = _haversine_distance(
+            latitude, longitude,
+            campus['lat'], campus['lon']
+        )
+        if (distance <= CAMPUS_RADIUS_KM):
+            return True
+    return False
+
+def _check_rate_limit(anon_id_hash, max_posts=10, window_hours=1):
+    """
+    check_rate_limit()
+    Checks if a user has exceeded their post rate limit.
+
+    arguments:
+    anon_id_hash: hashed anonymous id
+    max_posts = maximum posts allowed, default is 10
+    window_hours = time window in hours, default is 1hr
+
+    returns: True/False depending on the time limit
+    """
+    cutoff_time = datetime.now(timezone.utc) - timedelta(hours=window_hours)
+    recent_posts = Post.query.filter(
+        Post.anon_id == anon_id_hash,
+        Post.created_at >= cutoff_time
+    ).count()
+
+    return recent_posts < max_posts
+
+# ============================================================================
+# VERIFICATION SERVICES
+# ============================================================================
+
+def haversine_float(lat1, lon1, lat2, lon2):
+    R = 6371.0
+    lat1, lon1, lat2, lon2 = map(radians, [lat1, lon1, lat2, lon2])
+    dlat = lat2 - lat1
+    dlon = lon2 - lon1
+
+    h = sin(dlat/2)**2 + cos(lat1)*cos(lat2)*sin(dlon/2)**2
+    return R * 2 * atan2(sqrt(h), sqrt(1 - h))
 
 # ============================================================================
 # VERIFICATION SERVICES
@@ -133,9 +221,12 @@ def verify_device_email(device_id: str):
 
 def authenticate(token: str):
     """Authenticate device by token"""
-    if not token or token.startswith('Bearer '):
+    if not (token and token.startswith('Bearer ')):
         return False
     device_id = token.split(' ')[1]
+
+    # verify_device_id returns (bool, email)
+    # We just need the boolean status
     return verify_device_email(device_id)[0]
 
 
@@ -145,10 +236,25 @@ def authenticate(token: str):
 
 def create_post(anon_id, content, latitude, longitude):
     """
-    Create a new post
-    Returns: Post object
+    Create a new post with validation
+    Args:
+        anon_id: unhashed anonymous id (will be hashed and served buffet style)
+        content: Post content (1-200 chars)
+        latitude: Post latitude
+        longitude: Post longitude
+
+    Returns: Post object on success
+    Raises: ValueError for validation features
     """
-    # TODO: Sprint 1 - US-1.4 (Create Post Endpoint)
+
+    anon_id_hash = _sha256_hash(anon_id)
+
+    if not _is_in_geofence(latitude, longitude):
+        raise ValueError("Location outside campus.")
+
+    if not _check_rate_limit(anon_id_hash):
+        raise ValueError("Too many posts. You can post a maximum of 10 times per hour.")
+
     post = Post(
         anon_id=_sha256_hash(anon_id),
         content=content,
@@ -166,7 +272,6 @@ def create_post(anon_id, content, latitude, longitude):
 def get_posts_by_location(user_lat, user_lon, radius_km=10, sort='hot', limit=20, offset=0):
     """
     Get posts within radius of user location
-    TODO: Sprint 2 - UC-2 (Location-Based Feed) - YOUR JOB!
 
     Args:
         user_lat: User's latitude
@@ -178,20 +283,25 @@ def get_posts_by_location(user_lat, user_lon, radius_km=10, sort='hot', limit=20
 
     Returns: List of Post objects
     """
-    # PLACEHOLDER - Implement Haversine distance formula here
-    # For now, just return all non-hidden posts
-    query = Post.query.filter_by(hidden=False)
+    # Haversine distance calculation
+    distance = 6371 * func.acos(
+        func.cos(func.radians(user_lat)) *
+        func.cos(func.radians(Post.latitude)) *
+        func.cos(func.radians(Post.longitude) - func.radians(user_lon)) +
+        func.sin(func.radians(user_lat)) *
+        func.sin(func.radians(Post.latitude))
+    )
 
-    # TODO: Add geolocation filtering (Haversine formula)
-    # TODO: Add sorting logic
+    query = Post.query.filter(distance <= radius_km)
 
     if sort == 'new':
         query = query.order_by(Post.created_at.desc())
     elif sort == 'top':
         query = query.order_by(Post.score.desc(), Post.created_at.desc())
+
     else:  # 'hot'
-        # TODO: Implement rank_score sorting
-        query = query.order_by(Post.created_at.desc())
+        # Use sqlalchemy.desc() on the hybrid attribute to ensure a SQL expression is produced
+        query = query.order_by(desc(Post.rank_score), Post.created_at.desc())
 
     posts = query.limit(limit).offset(offset).all()
     return posts

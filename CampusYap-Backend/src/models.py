@@ -1,7 +1,8 @@
 from flask_sqlalchemy import SQLAlchemy
 from datetime import datetime, timezone
 import uuid
-from sqlalchemy import CheckConstraint, UniqueConstraint, Index, event
+from sqlalchemy import CheckConstraint, UniqueConstraint, Index, event, func
+from sqlalchemy.ext.hybrid import hybrid_property
 
 # Initialize the database connector
 db = SQLAlchemy()
@@ -40,7 +41,7 @@ class Verification(db.Model):
     token = db.Column(db.String(64), nullable=True)  # SHA-256 key
     verified = db.Column(db.Boolean, default=False, nullable=False)
     created_at = db.Column(db.DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False)
-    expires_at = db.Column(db.DateTime(timezone=False), nullable=False)
+    expires_at = db.Column(db.DateTime(timezone=True), nullable=False)
 
     __table_args__ = (
         CheckConstraint(
@@ -62,7 +63,7 @@ class Post(db.Model):
     __tablename__ = 'posts'
 
     id = db.Column(db.Uuid, primary_key=True, default=uuid.uuid4, nullable=False)
-    anon_id = db.Column(db.Uuid, nullable=False)
+    anon_id = db.Column(db.String(64), nullable=False)
     content = db.Column(db.Text, nullable=False)
     latitude = db.Column(db.Float, nullable=True)  # round to 2 dp
     longitude = db.Column(db.Float, nullable=True)
@@ -93,9 +94,15 @@ class Post(db.Model):
         """Computed property: number of replies"""
         return len(self.replies)
 
-    @property
+    @hybrid_property
     def rank_score(self):
         hours_since_created = (datetime.now(timezone.utc) - self.created_at).total_seconds() / 3600
+        return self.score - (0.1 * hours_since_created)
+
+    @rank_score.expression
+    def rank_score(self):
+        seconds_since_created = func.unix_timestamp(func.now()) - func.unix_timestamp(self.created_at)
+        hours_since_created = seconds_since_created / 3600
         return self.score - (0.1 * hours_since_created)
 
     def __repr__(self):
@@ -173,7 +180,7 @@ class Flag(db.Model):
 
 
 def _ensure_timezone(target, context):
-    for field in ("created_at", "updated_at"):
+    for field in ("created_at", "updated_at", "expires_at"):
         dt = getattr(target, field, None)
         if isinstance(dt, datetime) and dt.tzinfo is None:
             setattr(target, field, dt.replace(tzinfo=timezone.utc))
