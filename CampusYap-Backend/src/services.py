@@ -1,9 +1,9 @@
 from .models import db, Verification, Post, Reply, Vote, Flag
 from datetime import datetime, timezone, timedelta
+from sqlalchemy import func
 from math import *
 import hashlib
 import secrets
-import math
 
 # ============================================================================
 # CAMPUS COORDINATES
@@ -99,12 +99,12 @@ def _check_rate_limit(anon_id_hash, max_posts=10, window_hours=1):
 
 def haversine_float(lat1, lon1, lat2, lon2):
     R = 6371.0
-    lat1, lon1, lat2, lon2 = map(math.radians, [lat1, lon1, lat2, lon2])
+    lat1, lon1, lat2, lon2 = map(radians, [lat1, lon1, lat2, lon2])
     dlat = lat2 - lat1
     dlon = lon2 - lon1
 
-    h = math.sin(dlat/2)**2 + math.cos(lat1)*math.cos(lat2)*math.sin(dlon/2)**2
-    return R * 2 * math.atan2(math.sqrt(h), math.sqrt(1 - h))
+    h = sin(dlat/2)**2 + cos(lat1)*cos(lat2)*sin(dlon/2)**2
+    return R * 2 * atan2(sqrt(h), sqrt(1 - h))
 
 # ============================================================================
 # VERIFICATION SERVICES
