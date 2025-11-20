@@ -260,8 +260,9 @@ def get_posts_by_location(user_lat, user_lon, radius_km=10, sort='hot', limit=20
         func.sin(func.radians(Post.latitude))
     )
 
-    query = Post.query.filter(distance <= radius_km, hidden=False)
+    query = Post.query.filter(distance <= radius_km, Post.hidden==False)
 
+    # US-2.6, server-side sorting and index, refer to routes.py to see how this is used
     if sort == 'new':
         query = query.order_by(Post.created_at.desc())
     elif sort == 'top':
