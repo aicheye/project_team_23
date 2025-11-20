@@ -87,6 +87,7 @@ class Post(db.Model):
         CheckConstraint('longitude >= -180 AND longitude <= 180', name='longitude_bounds'),
         Index('idx_location', 'latitude', 'longitude'),  # Index for geolocation query in UC-2
         Index('idx_created_at', 'created_at'),  # Index for sorting by time
+        Index('idx_score', 'score'),
     )
 
     @property
