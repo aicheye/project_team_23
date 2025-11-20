@@ -1,6 +1,6 @@
 from .models import db, Verification, Post, Reply, Vote, Flag
 from datetime import datetime, timezone, timedelta
-from sqlalchemy import func
+from sqlalchemy import func, desc
 from math import *
 import hashlib
 import secrets
@@ -33,7 +33,7 @@ def _haversine_distance(lat1, lon1, lat2, lon2):
     """
     haversine_distance(lat1, lon1, lat2, lon2)
     Calculate distance between two points on the Earth using the Haversine formula.
-    
+
     arguments:  lat1, lon1 are coordinates of point 1
                 lat2, long2 are coordinates of point 2
 
@@ -158,7 +158,7 @@ def confirm_token(device_id, token):
     Returns: True if successful, False otherwise
     """
     device_id_hash = _sha256_hash(device_id)
-    
+
     # Find the record by its Primary Key
     verification = Verification.query.get(device_id_hash)
 
@@ -192,7 +192,7 @@ def authenticate(token: str):
     if not (token and token.startswith('Bearer ')):
         return False
     device_id = token.split(' ')[1]
-    
+
     # verify_device_id returns (bool, email)
     # We just need the boolean status
     return verify_device_id(device_id)[0]
@@ -210,7 +210,7 @@ def create_post(anon_id, content, latitude, longitude):
         content: Post content (1-200 chars)
         latitude: Post latitude
         longitutde: Post longitude
-    
+
     Returns: Post object on success
     Raises: ValueError for validation features
     """
@@ -267,8 +267,10 @@ def get_posts_by_location(user_lat, user_lon, radius_km=10, sort='hot', limit=20
         query = query.order_by(Post.created_at.desc())
     elif sort == 'top':
         query = query.order_by(Post.score.desc(), Post.created_at.desc())
+
     else:  # 'hot'
-        query = query.order_by(Post.rank_score.desc(), Post.created_at.desc())
+        # Use sqlalchemy.desc() on the hybrid attribute to ensure a SQL expression is produced
+        query = query.order_by(desc(Post.rank_score), Post.created_at.desc())
 
     posts = query.limit(limit).offset(offset).all()
     return posts

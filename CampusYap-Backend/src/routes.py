@@ -174,7 +174,7 @@ def init_routes(app):
         auth = request.headers.get('Authorization')
         if not auth or not auth.startswith('Bearer '):
             return jsonify({"error": "Unauthorized: Missing auth token"}), 401
-        
+
         device_id = auth.split(' ')[1]
         verified, email = verify_device_id(device_id)
         if not verified:
@@ -189,7 +189,7 @@ def init_routes(app):
                 return jsonify({"error": f"Missing required field: {field}"}), 400
 
         content = data['content'].strip()
-    
+
         try:
             latitude = float(data['latitude'])
             longitude = float(data['longitude'])
@@ -202,7 +202,7 @@ def init_routes(app):
 
         # Validate coordinates
         if not (-90 <= latitude <= 90) or not (-180 <= longitude <= 180):
-            return jsonify({"error": "Invalid coordinates"}), 400 
+            return jsonify({"error": "Invalid coordinates"}), 400
 
         try:
             post = create_post(device_id, content, latitude, longitude)
@@ -219,18 +219,18 @@ def init_routes(app):
                     "reply_count": post.reply_count
                 }
             }), 201
-        
+
         except ValueError as ve: # Catch validation errors from service
             # ADDED: map “Location outside campus.” validation to 403
             error_message = str(ve)
             if "Location outside campus." in error_message:
                 return jsonify({"error": error_message}), 403
-            
+
             return jsonify({"error": error_message}), 400
-            
+
             # ORIGINAL LINE (kept to respect “don’t change existing code”)
             return jsonify({"error": str(ve)}), 400
-        
+
         except Exception as e:
             return jsonify({"error": f"Failed to create post: {str(e)}"}), 500
 
@@ -285,7 +285,7 @@ def init_routes(app):
             posts_data = []
             for post in posts:
                 posts_data.append({
-                    "id": post.id,
+                    "id": str(post.id),
                     "content": post.content,
                     "latitude": post.latitude,
                     "longitude": post.longitude,
@@ -362,7 +362,7 @@ def init_routes(app):
         auth = request.headers.get('Authorization')
         if not authenticate(auth): # This checks verification
             return jsonify({"error": "Unauthorized or device not verified"}), 401
-        
+
         device_id = auth.split(' ')[1]
         data = request.get_json()
 
@@ -444,7 +444,7 @@ def init_routes(app):
         auth = request.headers.get('Authorization')
         if not authenticate(auth): # This checks verification
             return jsonify({"error": "Unauthorized or device not verified"}), 401
-        
+
         device_id = auth.split(' ')[1]
         data = request.get_json()
 
@@ -489,7 +489,7 @@ def init_routes(app):
         auth = request.headers.get('Authorization')
         if not authenticate(auth): # This checks verification
             return jsonify({"error": "Unauthorized or device not verified"}), 401
-        
+
         device_id = auth.split(' ')[1]
         data = request.get_json()
 
