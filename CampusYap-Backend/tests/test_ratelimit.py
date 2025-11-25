@@ -157,3 +157,105 @@ class TestPostRateLimits:
             )
             assert response.status_code == 429
             assert response.headers.get('Retry-After') == '3600'
+
+
+# ============================================================================
+# REPLY RATE LIMIT TESTS
+# ============================================================================
+
+class TestReplyRateLimits:
+    """Test POST /api/reply/<post_id> rate limiting (20 replies/hour)"""
+
+    def test_within_limit_replies_succeed(self, client, verified_device_1, verified_device_2):
+        """Within limit: 19 replies succeed, 20th succeeds"""
+        # Create a post to reply to (using device_2 so device_1 has full reply quota)
+        post_response = client.post(
+            '/api/post',
+            headers={'Authorization': f'Bearer {verified_device_2}'},
+            json={
+                'content': 'Post for reply testing',
+                'latitude': 43.4723,
+                'longitude': -80.5449
+            }
+        )
+        post_id = post_response.get_json()['post']['id']
+        
+        # Create 20 replies (at limit)
+        for i in range(20):
+            response = client.post(
+                f'/api/reply/{post_id}',
+                headers={'Authorization': f'Bearer {verified_device_1}'},
+                json={'content': f'Reply {i+1}'}
+            )
+            assert response.status_code == 201
+            data = response.get_json()
+            assert 'reply' in data
+    
+    def test_at_limit_21st_reply_fails(self, client, verified_device_1, verified_device_2):
+        """At limit: 20 replies succeed, 21st returns 429"""
+        # Create a post to reply to
+        post_response = client.post(
+            '/api/post',
+            headers={'Authorization': f'Bearer {verified_device_2}'},
+            json={
+                'content': 'Post for reply testing',
+                'latitude': 43.4723,
+                'longitude': -80.5449
+            }
+        )
+        post_id = post_response.get_json()['post']['id']
+        
+        # Create 20 replies
+        for i in range(20):
+            response = client.post(
+                f'/api/reply/{post_id}',
+                headers={'Authorization': f'Bearer {verified_device_1}'},
+                json={'content': f'Reply {i+1}'}
+            )
+            assert response.status_code == 201
+        
+        # 21st reply should return 429
+        response = client.post(
+            f'/api/reply/{post_id}',
+            headers={'Authorization': f'Bearer {verified_device_1}'},
+            json={'content': 'Reply 21 - should fail'}
+        )
+        
+        assert response.status_code == 429
+        data = response.get_json()
+        assert 'error' in data
+        assert 'Rate limit exceeded' in data['error']
+        assert 'Maximum 20 replies per hour' in data['error']
+        assert response.headers.get('Retry-After') == '3600'
+    
+    def test_over_limit_multiple_429s(self, client, verified_device_1, verified_device_2):
+        """Over limit: All attempts beyond 20 return 429"""
+        # Create a post to reply to
+        post_response = client.post(
+            '/api/post',
+            headers={'Authorization': f'Bearer {verified_device_2}'},
+            json={
+                'content': 'Post for reply testing',
+                'latitude': 43.4723,
+                'longitude': -80.5449
+            }
+        )
+        post_id = post_response.get_json()['post']['id']
+        
+        # Hit the limit
+        for i in range(20):
+            client.post(
+                f'/api/reply/{post_id}',
+                headers={'Authorization': f'Bearer {verified_device_1}'},
+                json={'content': f'Reply {i+1}'}
+            )
+        
+        # Try 3 more times - all should return 429
+        for i in range(3):
+            response = client.post(
+                f'/api/reply/{post_id}',
+                headers={'Authorization': f'Bearer {verified_device_1}'},
+                json={'content': f'Over limit attempt {i+1}'}
+            )
+            assert response.status_code == 429
+            assert response.headers.get('Retry-After') == '3600'
