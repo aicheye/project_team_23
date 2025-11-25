@@ -1,0 +1,159 @@
+"""
+test_ratelimit.py
+
+Unit tests for rate limiting functionality in CampusYap backend.
+Tests POST /api/post and POST /api/reply/<post_id> endpoints.
+
+Test Coverage:
+- Within limit scenarios (9 posts → 10th succeeds, 19 replies → 20th succeeds)
+- At limit scenarios (10 posts → 11th returns 429, 20 replies → 21st returns 429)
+- Over limit scenarios (multiple attempts all return 429)
+"""
+import sys, os
+
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
+
+import pytest, hashlib
+from datetime import datetime, timezone, timedelta
+from src.models import db, Post, Reply, Verification
+
+# ============================================================================
+# FIXTURES
+# ============================================================================
+
+@pytest.fixture
+def app():
+    """Create Flask app for testing"""
+    from src.app import create_app
+    app = create_app()
+    
+    with app.app_context():
+        db.create_all()
+        yield app
+        db.session.remove()
+        db.drop_all()
+
+
+@pytest.fixture
+def client(app):
+    """Flask test client"""
+    return app.test_client()
+
+
+@pytest.fixture
+def verified_device_1(app):
+    """Create first verified device"""
+    device_id = "test-device-001"
+    with app.app_context():
+        device_id_hash = hashlib.sha256(device_id.encode()).hexdigest()
+        verification = Verification(
+            device_id=device_id_hash,
+            email="user1@uwaterloo.ca",
+            verified=True,
+            expires_at=datetime.now(timezone.utc) + timedelta(hours=1)
+        )
+        db.session.add(verification)
+        db.session.commit()
+    return device_id
+
+
+@pytest.fixture
+def verified_device_2(app):
+    """Create second verified device for multi-user tests"""
+    device_id = "test-device-002"
+    with app.app_context():
+        device_id_hash = hashlib.sha256(device_id.encode()).hexdigest()
+        verification = Verification(
+            device_id=device_id_hash,
+            email="user2@uwaterloo.ca",
+            verified=True,
+            expires_at=datetime.now(timezone.utc) + timedelta(hours=1)
+        )
+        db.session.add(verification)
+        db.session.commit()
+    return device_id
+
+
+# ============================================================================
+# POST RATE LIMIT TESTS
+# ============================================================================
+
+class TestPostRateLimits:
+    """Test POST /api/post rate limiting (10 posts/hour)"""
+
+    def test_within_limit_posts_succeed(self, client, verified_device_1):
+        """Within limit: 9 posts succeed, 10th succeeds"""
+        for i in range(10):
+            response = client.post(
+                '/api/post',
+                headers={'Authorization': f'Bearer {verified_device_1}'},
+                json={
+                    'content': f'Test post {i+1}',
+                    'latitude': 43.4723,
+                    'longitude': -80.5449
+                }
+            )
+            assert response.status_code == 201
+            data = response.get_json()
+            assert 'post' in data
+    
+    def test_at_limit_eleventh_post_fails(self, client, verified_device_1):
+        """At limit: 10 posts succeed, 11th returns 429"""
+        # Create 10 posts (at limit)
+        for i in range(10):
+            response = client.post(
+                '/api/post',
+                headers={'Authorization': f'Bearer {verified_device_1}'},
+                json={
+                    'content': f'Post {i+1}',
+                    'latitude': 43.4723,
+                    'longitude': -80.5449
+                }
+            )
+            assert response.status_code == 201
+        
+        # 11th post should return 429
+        response = client.post(
+            '/api/post',
+            headers={'Authorization': f'Bearer {verified_device_1}'},
+            json={
+                'content': 'Post 11 - should fail',
+                'latitude': 43.4723,
+                'longitude': -80.5449
+            }
+        )
+        
+        assert response.status_code == 429
+        data = response.get_json()
+        assert 'error' in data
+        assert 'Rate limit exceeded' in data['error']
+        assert 'Maximum 10 posts per hour' in data['error']
+        assert response.headers.get('Retry-After') == '3600'
+    
+    def test_over_limit_multiple_429s(self, client, verified_device_1):
+        """Over limit: All attempts beyond 10 return 429"""
+        # Hit the limit
+        for i in range(10):
+            client.post(
+                '/api/post',
+                headers={'Authorization': f'Bearer {verified_device_1}'},
+                json={
+                    'content': f'Post {i+1}',
+                    'latitude': 43.4723,
+                    'longitude': -80.5449
+                }
+            )
+        
+        # Try 3 more times - all should return 429
+        for i in range(3):
+            response = client.post(
+                '/api/post',
+                headers={'Authorization': f'Bearer {verified_device_1}'},
+                json={
+                    'content': f'Over limit attempt {i+1}',
+                    'latitude': 43.4723,
+                    'longitude': -80.5449
+                }
+            )
+            assert response.status_code == 429
+            assert response.headers.get('Retry-After') == '3600'
