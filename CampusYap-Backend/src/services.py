@@ -1,9 +1,11 @@
 from .models import db, Verification, Post, Reply, Vote, Flag
 from datetime import datetime, timezone, timedelta
-from sqlalchemy import func
-from math import *
+from sqlalchemy import func, desc
+from math import radians, cos, sin, asin, sqrt, atan2
 import hashlib
 import secrets
+from flask import current_app
+import mailtrap
 
 # ============================================================================
 # CAMPUS COORDINATES
@@ -25,7 +27,7 @@ def _sha256_hash(value):
     return hashlib.sha256(value.encode()).hexdigest()
 
 
-def _generate_pin():
+def _generate_token():
     """Generate 6-digit verification token"""
     return ''.join([str(secrets.randbelow(10)) for _ in range(6)])
 
@@ -33,7 +35,7 @@ def _haversine_distance(lat1, lon1, lat2, lon2):
     """
     haversine_distance(lat1, lon1, lat2, lon2)
     Calculate distance between two points on the Earth using the Haversine formula.
-    
+
     arguments:  lat1, lon1 are coordinates of point 1
                 lat2, long2 are coordinates of point 2
 
@@ -91,7 +93,7 @@ def _check_rate_limit(anon_id_hash, max_posts=10, window_hours=1):
         Post.created_at >= cutoff_time
     ).count()
 
-    return (recent_posts < max_posts)
+    return recent_posts < max_posts
 
 # ============================================================================
 # VERIFICATION SERVICES
@@ -110,92 +112,122 @@ def haversine_float(lat1, lon1, lat2, lon2):
 # VERIFICATION SERVICES
 # ============================================================================
 
-def create_verification_record(email, device_id):
+def send_verification_email(email: str, token: str) -> None:
+    """Send the verification token to the provided email using SMTP settings from config.
+
+    Falls back to logging the token if SMTP is not configured.
     """
-    Create or update verification record anchored to the device_id.
-    Returns: (token, expires_at) tuple
+    app = current_app._get_current_object()
+
+    client = mailtrap.MailtrapClient(
+        token=current_app.config.get("MAILTRAP_API_KEY"),
+        sandbox=current_app.config.get("MAILTRAP_SANDBOX")
+    )
+
+    mail_from = app.config.get('MAIL_FROM')
+
+    subject = 'Your CampusYap verification code'
+    body = f'Your CampusYap code is: {token}\nIt expires in {app.config.get("VERIFICATION_EXPIRE_MINUTES", 15)} minutes.'
+
+    if not client:
+        app.logger.warning('Mailtrap client failed to initialize - verification token for %s: %s', email, token)
+        return
+
+    try:
+        mail = mailtrap.Mail(
+            sender=mailtrap.Address(email=mail_from, name='CampusYap Support'),
+            to=[mailtrap.Address(email=email)],
+            subject=subject,
+            text=body
+        )
+        client.send(mail)
+        app.logger.info('Sent verification email to %s', email)
+    except Exception as e:
+        app.logger.exception('Failed to send verification email: %s', e)
+        # Do not raise - delivery failures should not break endpoint; token still stored
+
+
+def create_verification_record(device_id: str, email: str) -> str:
+    """Create or update a Verification record for device+email, return the plaintext token.
+
+    Stores the hashed token and expiry in the DB.
     """
-    token = _generate_pin()
-    token_hash = _sha256_hash(token)
-    expires_at = datetime.now(timezone.utc) + timedelta(minutes=15)
     device_id_hash = _sha256_hash(device_id)
 
-    # If a user verifies with an email already on *another* device,
-    # we "move" the email by deleting the old device's record.
-    # This allows a user to verify a new phone, for example.
-    old_verification = Verification.query.filter_by(email=email).first()
-    if old_verification and old_verification.device_id != device_id_hash:
-        db.session.delete(old_verification)
-        db.session.commit() # Commit the deletion
+    token = _generate_token()
+    token_hash = _sha256_hash(token)
+    expire_minutes = int(current_app.config.get('VERIFICATION_EXPIRE_MINUTES', 15))
+    expires_at = datetime.now(timezone.utc) + timedelta(minutes=expire_minutes)
 
-    # Find the verification record by its primary key (device_id_hash)
-    verification = Verification.query.get(device_id_hash)
+    # Upsert behavior: try to find existing by device or email
+    verification = None
+    if device_id_hash:
+        verification = Verification.query.get(device_id_hash)
+    if not verification:
+        verification = Verification.query.filter_by(email=email).first()
 
     if verification:
-        # Update existing record for this device
+        verification.device_id = device_id_hash
         verification.email = email
         verification.token = token_hash
-        verification.expires_at = expires_at
         verification.verified = False
+        verification.created_at = datetime.now(timezone.utc)
+        verification.expires_at = expires_at
     else:
-        # Create new record for this device
         verification = Verification(
             device_id=device_id_hash,
             email=email,
             token=token_hash,
-            expires_at=expires_at,
-            verified=False # Start as unverified
+            expires_at=expires_at
         )
         db.session.add(verification)
 
     db.session.commit()
-    return token, expires_at
+    return token
 
 
-def confirm_token(device_id, token):
+def confirm_token(token_plain: str) -> tuple[bool, str] :
+    """Validate the provided token (plain), mark email verified and return a session token string.
+
+    Returns (success: bool, message_or_session_token: str)
     """
-    Verify token for a specific device_id
-    Returns: True if successful, False otherwise
-    """
-    device_id_hash = _sha256_hash(device_id)
-    
-    # Find the record by its Primary Key
-    verification = Verification.query.get(device_id_hash)
+    token_hash = _sha256_hash(token_plain)
+    now = datetime.now(timezone.utc)
 
+    verification = Verification.query.filter_by(token=token_hash).first()
     if not verification:
-        return False
+        return False, 'Invalid token'
 
-    # Check token match
-    token_hash = _sha256_hash(token)
-    if verification.token != token_hash:
-        return False
+    expires_at = verification.expires_at
+    expires_at = expires_at.replace(tzinfo=timezone.utc) if expires_at.tzinfo is None else expires_at
+    if verification.expires_at and expires_at < now:
+        return False, 'Token expired'
 
-    # Check expiry
-    if datetime.now(timezone.utc) > verification.expires_at:
-        return False
-
-    # Mark as verified
+    # mark verified
     verification.verified = True
-    verification.token = None  # Clear token after use
+    verification.token = None  # Invalidate token
     db.session.commit()
 
-    return True
+    return True, str(verification.email)
 
-def verify_device_id(device_id):
-    """Check if device is verified"""
-    # Use .get() for Primary Key lookup, it's faster
-    verification = Verification.query.get(_sha256_hash(device_id))
-    return (verification and verification.verified, verification.email if verification else None)
+
+def verify_device_email(device_id: str):
+    """Check if the device has a verified email."""
+    device_id_hash = _sha256_hash(device_id)
+    verification = Verification.query.get(device_id_hash)
+    if not verification or not verification.verified:
+        return False, None
+    return True, verification.email
 
 def authenticate(token: str):
     """Authenticate device by token"""
     if not (token and token.startswith('Bearer ')):
         return False
     device_id = token.split(' ')[1]
-    
+
     # verify_device_id returns (bool, email)
     # We just need the boolean status
-    return verify_device_id(device_id)[0]
+    return verify_device_email(device_id)[0]
 
 
 # ============================================================================
@@ -209,8 +241,8 @@ def create_post(anon_id, content, latitude, longitude):
         anon_id: unhashed anonymous id (will be hashed and served buffet style)
         content: Post content (1-200 chars)
         latitude: Post latitude
-        longitutde: Post longitude
-    
+        longitude: Post longitude
+
     Returns: Post object on success
     Raises: ValueError for validation features
     """
@@ -248,7 +280,7 @@ def get_posts_by_location(user_lat, user_lon, radius_km=10, sort='hot', limit=20
         sort: 'hot', 'new', or 'top'
         limit: Number of posts to return
         offset: Pagination offset
-    
+
     Returns: List of Post objects
     """
     # Haversine distance calculation
@@ -260,14 +292,17 @@ def get_posts_by_location(user_lat, user_lon, radius_km=10, sort='hot', limit=20
         func.sin(func.radians(Post.latitude))
     )
 
-    query = Post.query.filter(distance <= radius_km, hidden=False)
+    query = Post.query.filter(distance <= radius_km, Post.hidden==False)
 
+    # US-2.6, server-side sorting and index, refer to routes.py to see how this is used
     if sort == 'new':
         query = query.order_by(Post.created_at.desc())
     elif sort == 'top':
         query = query.order_by(Post.score.desc(), Post.created_at.desc())
+
     else:  # 'hot'
-        query = query.order_by(Post.rank_score.desc(), Post.created_at.desc())
+        # Use sqlalchemy.desc() on the hybrid attribute to ensure a SQL expression is produced
+        query = query.order_by(desc(Post.rank_score), Post.created_at.desc())
 
     posts = query.limit(limit).offset(offset).all()
     return posts

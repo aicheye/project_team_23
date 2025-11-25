@@ -1,10 +1,11 @@
-from flask import request, jsonify
+from flask import request, jsonify, current_app
 from sqlalchemy import text
 from .services import (
     authenticate,
     create_verification_record,
+    send_verification_email,
     confirm_token,
-    verify_device_id,
+    verify_device_email,
     create_post,
     get_posts_by_location,
     get_post_by_id,
@@ -16,10 +17,13 @@ from .services import (
 )
 from .models import db
 from datetime import datetime, timezone
+import re
 import sys
 import git
 import os
 import platform
+
+ALLOWED_DOMAINS = {'uwaterloo.ca', 'mylaurier.ca'}
 
 
 def init_routes(app):
@@ -77,65 +81,63 @@ def init_routes(app):
             "email": "user@uwaterloo.ca",
             "device_id": "device HHID"
         }
-        Returns: 200 on success
+        Returns: 200 with status message
         """
-        data = request.get_json()
+        data = request.get_json() or {}
+        email = (data.get('email') or '').strip().lower()
+        device_id = (data.get('device_id') or '').strip()
 
-        if not data or 'email' not in data or 'device_id' not in data:
-            return jsonify({"error": "Missing email or device_id"}), 400
+        if not email:
+            return jsonify({"error": "Missing required email parameter"}), 400
+        if not device_id:
+            return jsonify({'error': 'Missing required device_id parameter'}), 400
 
-        email = data['email'].lower().strip()
-        device_id = data['device_id']
+        # basic email format check
+        if not re.match(r"^[^@]+@[^@]+\.[^@]+$", email):
+            return jsonify({"error": "Invalid email format"}), 400
 
-        # Validate email domain
-        if not (email.endswith('@uwaterloo.ca') or email.endswith('@mylaurier.ca')):
-            return jsonify({"error": "Invalid email domain. Use uwaterloo.ca or mylaurier.ca"}), 400
+        domain = email.split('@')[-1]
+        if domain not in ALLOWED_DOMAINS:
+            return jsonify({"error": "Invalid email domain"}), 403
 
+        # create DB record and get plaintext token
         try:
-            token, expires_at = create_verification_record(email, device_id)
-
-            # TODO: Send email with token (Sprint 1)
-            # For now, return token in response for testing
-            return jsonify({
-                "message": "Verification token generated",
-                "device_id": device_id,
-                "email": email,
-                "token": token,  # REMOVE THIS IN PRODUCTION! Only for testing
-                "expires_at": expires_at.isoformat()
-            }), 200
-
+            token = create_verification_record(device_id=device_id, email=email)
         except Exception as e:
+            current_app.logger.exception('Failed to create verification record')
             return jsonify({"error": f"Failed to create verification: {str(e)}"}), 500
+
+        # attempt to send email (may simply log in dev)
+        try:
+            send_verification_email(email=email, token=token)
+        except Exception:
+            # send_verification_email is resilient and logs failures; don't leak details
+            current_app.logger.exception('Error sending verification email')
+
+        return jsonify({"message": "Verification code sent if email is valid"}), 200
 
     @app.route('/api/confirm/<token>', methods=['GET'])
     def confirm_verification(token):
-        """
+        """"
         Confirm email verification with token
-        Query Param: ?device_id=device-id-goes-here
         Returns: 200 with verification status
         """
-        device_id = request.args.get('device_id')
+        token = (token or '').strip()
+        if not token or not re.match(r'^\d{6}$', token):
+            return jsonify({"error": "Invalid token format"}), 400
 
-        if not device_id:
-            return jsonify({"error": "Missing device_id parameter"}), 400
+        success, result = confirm_token(token)
+        if not success:
+            if result == 'Token expired':
+                return jsonify({"error": result}), 403
+            return jsonify({"error": result}), 400
 
-        try:
-            success = confirm_token(device_id, token)
-
-            if success:
-                return jsonify({
-                    "message": "Device verified successfully",
-                    "device_id": device_id,
-                    "verified": True
-                }), 200
-            else:
-                return jsonify({
-                    "error": "Invalid or expired token, or device_id mismatch",
-                    "verified": False
-                }), 403
-
-        except Exception as e:
-            return jsonify({"error": f"Verification failed: {str(e)}"}), 500
+        # confirm successful
+        return jsonify({
+            "message": "Email verified successfully",
+            "email": result,
+            "verified": success
+        }), 200
 
     @app.route('/api/verify/<device_id>', methods=['GET'])
     def check_email_verification(device_id):
@@ -143,17 +145,33 @@ def init_routes(app):
         Check if email is verified for a device
         Returns: 200 with verification status
         """
-        try:
-            verified, email = verify_device_id(device_id)
+        device_id = (device_id or '').strip()
+        if not device_id:
+            return jsonify({"error": "Missing required device_id parameter"}), 400
 
+        verification = verify_device_email(device_id)
+
+        if not verification:
             return jsonify({
-                "device_id": device_id,
-                "email": email, # email associated with device
-                "verified": verified
+                "message": "Device not verified",
+                "email": None,
+                "verified": False
             }), 200
 
-        except Exception as e:
-            return jsonify({"error": f"Failed to check verification: {str(e)}"}), 500
+        verified, email = verification
+
+        if not verified:
+            return jsonify({
+                "message": "Device not verified",
+                "email": None,
+                "verified": False
+            }), 200
+
+        return jsonify({
+            "message": "Device verified",
+            "email": email,
+            "verified": verified
+        }), 200
 
     # ========================================================================
     # POST ENDPOINTS (Sprint 1 - US-1.4, US-1.5)
@@ -174,9 +192,9 @@ def init_routes(app):
         auth = request.headers.get('Authorization')
         if not auth or not auth.startswith('Bearer '):
             return jsonify({"error": "Unauthorized: Missing auth token"}), 401
-        
+
         device_id = auth.split(' ')[1]
-        verified, email = verify_device_id(device_id)
+        verified, email = verify_device_email(device_id)
         if not verified:
            return jsonify({"error": "Device not verified"}), 401
 
@@ -189,7 +207,7 @@ def init_routes(app):
                 return jsonify({"error": f"Missing required field: {field}"}), 400
 
         content = data['content'].strip()
-    
+
         try:
             latitude = float(data['latitude'])
             longitude = float(data['longitude'])
@@ -202,7 +220,7 @@ def init_routes(app):
 
         # Validate coordinates
         if not (-90 <= latitude <= 90) or not (-180 <= longitude <= 180):
-            return jsonify({"error": "Invalid coordinates"}), 400 
+            return jsonify({"error": "Invalid coordinates"}), 400
 
         try:
             post = create_post(device_id, content, latitude, longitude)
@@ -219,18 +237,18 @@ def init_routes(app):
                     "reply_count": post.reply_count
                 }
             }), 201
-        
+
         except ValueError as ve: # Catch validation errors from service
             # ADDED: map “Location outside campus.” validation to 403
             error_message = str(ve)
             if "Location outside campus." in error_message:
                 return jsonify({"error": error_message}), 403
-            
+
             return jsonify({"error": error_message}), 400
-            
+
             # ORIGINAL LINE (kept to respect “don’t change existing code”)
             return jsonify({"error": str(ve)}), 400
-        
+
         except Exception as e:
             return jsonify({"error": f"Failed to create post: {str(e)}"}), 500
 
@@ -285,7 +303,7 @@ def init_routes(app):
             posts_data = []
             for post in posts:
                 posts_data.append({
-                    "id": post.id,
+                    "id": str(post.id),
                     "content": post.content,
                     "latitude": post.latitude,
                     "longitude": post.longitude,
@@ -362,7 +380,7 @@ def init_routes(app):
         auth = request.headers.get('Authorization')
         if not authenticate(auth): # This checks verification
             return jsonify({"error": "Unauthorized or device not verified"}), 401
-        
+
         device_id = auth.split(' ')[1]
         data = request.get_json()
 
@@ -444,7 +462,7 @@ def init_routes(app):
         auth = request.headers.get('Authorization')
         if not authenticate(auth): # This checks verification
             return jsonify({"error": "Unauthorized or device not verified"}), 401
-        
+
         device_id = auth.split(' ')[1]
         data = request.get_json()
 
@@ -489,7 +507,7 @@ def init_routes(app):
         auth = request.headers.get('Authorization')
         if not authenticate(auth): # This checks verification
             return jsonify({"error": "Unauthorized or device not verified"}), 401
-        
+
         device_id = auth.split(' ')[1]
         data = request.get_json()
 

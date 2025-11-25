@@ -87,6 +87,7 @@ class Post(db.Model):
         CheckConstraint('longitude >= -180 AND longitude <= 180', name='longitude_bounds'),
         Index('idx_location', 'latitude', 'longitude'),  # Index for geolocation query in UC-2
         Index('idx_created_at', 'created_at'),  # Index for sorting by time
+        Index('idx_score', 'score'),
     )
 
     @property
@@ -94,20 +95,16 @@ class Post(db.Model):
         """Computed property: number of replies"""
         return len(self.replies)
 
-    @property
-    def rank_score(self):
-        hours_since_created = (datetime.now(timezone.utc) - self.created_at).total_seconds() / 3600
-        return self.score - (0.1 * hours_since_created)
-    
     @hybrid_property
     def rank_score(self):
         hours_since_created = (datetime.now(timezone.utc) - self.created_at).total_seconds() / 3600
         return self.score - (0.1 * hours_since_created)
 
     @rank_score.expression
-    def rank_score(cls):
-        hours_since_created = func.extract('epoch', func.now() - cls.created_at) / 3600
-        return cls.score - (0.1 * hours_since_created)
+    def rank_score(self):
+        seconds_since_created = func.unix_timestamp(func.now()) - func.unix_timestamp(self.created_at)
+        hours_since_created = seconds_since_created / 3600
+        return self.score - (0.1 * hours_since_created)
 
     def __repr__(self):
         return (f'<Post {self.id} score={self.score} flags={self.flag_count} hidden={self.hidden}>')

@@ -130,10 +130,7 @@ Request a verification token for a university email address.
 #### Success Response
 ```json
 {
-  "message": "Verification token generated",
-  "email": "user@uwaterloo.ca",
-  "token": "abc123xyz789",
-  "expires_at": "2025-11-13T13:00:00.000000+00:00"
+  "message": "Verification code sent if email is valid"
 }
 ```
 
@@ -144,24 +141,19 @@ Request a verification token for a university email address.
 - `400` - Invalid email domain (must be uwaterloo.ca or mylaurier.ca)
 - `500` - Server error creating verification
 
-**Note:** The `token` field in the response is for testing only and will be removed in production. Users will receive the token via email.
-
 ---
 
 ### 4. Confirm Email Verification
-**GET** `/api/confirm/<token>?email=user@uwaterloo.ca`
+**GET** `/api/confirm/<token>`
 
 Confirm email verification using the token sent via email.
 
 #### URL Parameters
 - `token` (string, required): Verification token from email
 
-#### Query Parameters
-- `email` (string, required): Email address being verified
-
 #### Example
 ```
-GET /api/confirm/123456?email=user@uwaterloo.ca
+GET /api/confirm/123456
 ```
 
 #### Success Response
@@ -207,7 +199,7 @@ GET /api/verify/550e8400-e29b-41d4-a716-446655440000
 #### Response
 ```json
 {
-  "device_id": "550e8400-e29b-41d4-a716-446655440000",
+  "message": "Device verified",
   "email": "user@uwaterloo.ca",
   "verified": true
 }
@@ -274,14 +266,14 @@ export DEVICE_ID="test-123"
 
 Server should start on http://localhost:5000
 
-### 2. Test API Health
+#### 2. Test API Health
 ```bash
 curl http://localhost:5000/api/health
 ```
 
 Expected: `{"status": "healthy", ...}`
 
-### 3. Create Test User
+#### 3. Create Test User
 ```bash
 curl -X POST "$BASE_URL/api/verify" \
   -H "Content-Type: application/json" \
@@ -293,14 +285,14 @@ curl -X POST "$BASE_URL/api/verify" \
 
 Run `export TOKEN="PASTE_TOKEN_HERE"` from response.
 
-### 4. Verify Email
+#### 4. Verify Email
 ```bash
 curl "$BASE_URL/api/confirm/$TOKEN?device_id=$DEVICE_ID"
 ```
 
 Expected: `{"verified": true, ...}`
 
-### 5. Create Post (Success)
+#### 5. Create Post (Success)
 ```bash
 curl -X POST "$BASE_URL/api/post" \
   -H "Authorization: Bearer $DEVICE_ID" \
@@ -314,7 +306,7 @@ curl -X POST "$BASE_URL/api/post" \
 
 Expected: `201 Created` with post details
 
-### 6. Test Geofence (Failure)
+#### 6. Test Geofence (Failure)
 ```bash
 curl -X POST "$BASE_URL/api/post" \
   -H "Authorization: Bearer $DEVICE_ID" \
@@ -342,8 +334,6 @@ Expected: `403 Forbidden` - "Location outside campus boundaries"
 | 403 | Outside geofence | `{"error": "Location outside campus boundaries"}` |
 | 429 | Rate limit exceeded | `{"error": "Rate limit exceeded. Maximum 10 posts per hour."}` |
 | 500 | Server error | `{"error": "Failed to create post: {details}"}` |
-
----
 
 ## Performance Notes
 
@@ -432,6 +422,80 @@ GET /api/posts?&lat=43.4723&lon=-80.5449&sort=hot&limit=20&offset=0
 ```
 
 **Status Code:** `200 OK`
+
+### Unit Tests
+
+Following the same procedure the POST endpoint, verify your device before testing.
+
+### Example Posts
+
+```bash
+# Create post 1 (will be older)
+curl -X POST http://localhost:5000/api/post \
+  -H "Authorization: Bearer test-device-123" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "content": "First post - older",
+    "latitude": 43.4723,
+    "longitude": -80.5449
+  }'
+
+# Wait a few seconds, then create post 2
+sleep 3
+curl -X POST http://localhost:5000/api/post \
+  -H "Authorization: Bearer test-device-123" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "content": "Second post - newer",
+    "latitude": 43.4720,
+    "longitude": -80.5450
+  }'
+
+# Now vote on posts to test "top" sorting
+# Upvote post 1 (get post_id from create response)
+curl -X POST http://localhost:5000/api/vote/POST_ID_1 \
+  -H "Authorization: Bearer test-device-123" \
+  -H "Content-Type: application/json" \
+  -d '{"vote_type": true}'
+
+# Create another device and upvote again
+curl -X POST http://localhost:5000/api/vote/POST_ID_1 \
+  -H "Authorization: Bearer test-device-456" \
+  -H "Content-Type: application/json" \
+  -d '{"vote_type": true}'
+```
+
+#### 1. Test Default (Hot) Sorting
+```bash
+curl -H "Authorization: Bearer test-device-123" \
+"http://localhost:5000/api/posts?lat=43.4723&lon=-80.5449"
+```
+
+#### 2. Test Hot Sorting (Explicit)
+```bash
+curl -H "Authorization: Bearer test-device-123" \
+  "http://localhost:5000/api/posts?lat=43.4723&lon=-80.5449&sort=hot"
+```
+
+#### 3. Test New Sorting
+```bash
+curl -H "Authorization: Bearer test-device-123" \
+  "http://localhost:5000/api/posts?lat=43.4723&lon=-80.5449&sort=top"
+```
+
+#### 4. Test Top Sorting
+```bash
+curl -H "Authorization: Bearer test-device-123" \
+  "http://localhost:5000/api/posts?lat=43.4723&lon=-80.5449&sort=top"
+```
+
+#### 5. Test Invalid Sorting
+```bash
+curl -H "Authorization: Bearer test-device-123" \
+  "http://localhost:5000/api/posts?lat=43.4723&lon=-80.5449&sort=invalid"
+```
+
+#### 6. Test Sorting with Pagination
 
 #### Error Responses
 - `400` - Missing device parameter
