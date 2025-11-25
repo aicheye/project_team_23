@@ -95,6 +95,13 @@ def _check_rate_limit(anon_id_hash, max_posts=10, window_hours=1):
 
     return recent_posts < max_posts
 
+class RateLimitExceeded(Exception):
+    """Exception raised when rate limit is exceeded"""
+    def __init__(self, message, retry_after):
+        self.message = message
+        self.retry_after = retry_after
+        super().__init__(self.message)
+
 # ============================================================================
 # VERIFICATION SERVICES
 # ============================================================================
@@ -109,7 +116,7 @@ def haversine_float(lat1, lon1, lat2, lon2):
     return R * 2 * atan2(sqrt(h), sqrt(1 - h))
 
 # ============================================================================
-# VERIFICATION SERVICES
+# MORE VERIFICATION SERVICES
 # ============================================================================
 
 def send_verification_email(email: str, token: str) -> None:
@@ -326,6 +333,11 @@ def create_reply(post_id, anon_id, content):
     post = Post.query.get(post_id)
     if not post:
         return None
+    
+    anon_id_hash = _sha256_hash(anon_id)
+    
+    if not _check_rate_limit(anon_id_hash, max_posts=20):  # <-- ADDED
+        raise RateLimitExceeded("Rate limit exceeded. Maximum 20 replies per hour.", retry_after=3600)
 
     reply = Reply(
         post_id=post_id,
@@ -342,28 +354,6 @@ def create_reply(post_id, anon_id, content):
 def get_replies_for_post(post_id):
     """Get all replies for a post"""
     return Reply.query.filter_by(post_id=post_id).order_by(Reply.created_at.asc()).all()
-
-class RateLimitExceeded(Exception):
-    """Exception raised when rate limit is exceeded"""
-    def __init__(self, message, retry_after):
-        self.message = message
-        self.retry_after = retry_after
-        super().__init__(self.message)
-
-def _check_reply_rate_limit(anon_id_hash, max_replies=20, window_hours=1):
-    """
-    Checks if a user has exceeded their reply rate limit.
-    
-    - Max 20 replies per hour per anon_id
-    - Returns True if within limit, False if exceeded
-    """
-    cutoff_time = datetime.now(timezone.utc) - timedelta(hours=window_hours)
-    recent_replies = Reply.query.filter(
-        Reply.anon_id == anon_id_hash,
-        Reply.created_at >= cutoff_time
-    ).count()
-    
-    return (recent_replies < max_replies)
 
 # ============================================================================
 # VOTE SERVICES
