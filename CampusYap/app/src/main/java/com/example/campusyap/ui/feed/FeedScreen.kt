@@ -10,6 +10,8 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults.Indicator
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.ui.tooling.preview.Preview
@@ -21,6 +23,9 @@ import android.util.Log
 @Preview
 fun FeedScreen(
     modifier: Modifier = Modifier,
+    // accept the scaffold padding so we can add the navigation bar bottom padding to the
+    // LazyColumn contentPadding (prevents the list from being cut off by nav bars)
+    scaffoldPadding: PaddingValues = PaddingValues(),
     feedViewModel: FeedViewModel = viewModel()
 ) {
     val uiState by feedViewModel.uiState.collectAsState()
@@ -32,10 +37,11 @@ fun FeedScreen(
         feedViewModel.refreshPosts()
     }
 
+    // Make the root Box fill the full size without top padding so content can reach the
+    // top of the screen. Apply padding only horizontally inside the pull-to-refresh box.
     Box(
         modifier = modifier
             .fillMaxSize()
-            .padding(8.dp)
     ) {
         PullToRefreshBox(
             isRefreshing = isRefreshing,
@@ -50,9 +56,11 @@ fun FeedScreen(
                     state = pullRefreshState
                 )
             },
+            // Use the incoming modifier so scaffold padding (start/end/bottom) is preserved,
+            // then add horizontal padding for visual spacing.
             modifier = modifier
                 .fillMaxSize()
-                .padding(8.dp)
+                .padding(horizontal = 8.dp)
         ) {
             Log.wtf("Loog", "Rendering FeedScreen")
             when {
@@ -71,9 +79,22 @@ fun FeedScreen(
                 }
                 else -> {
                     // Feed list
+                    // Calculate absolute scaffold paddings so we can add them to the
+                    // LazyColumn contentPadding (start/end/bottom are important for nav bars).
+                    val layoutDirection = LocalLayoutDirection.current
+                    val startPadding = scaffoldPadding.calculateStartPadding(layoutDirection)
+                    val endPadding = scaffoldPadding.calculateEndPadding(layoutDirection)
+                    val topPadding = scaffoldPadding.calculateTopPadding()
+                    val bottomPadding = scaffoldPadding.calculateBottomPadding()
+
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(vertical = 8.dp),
+                        contentPadding = PaddingValues(
+                            start = startPadding + 8.dp,
+                            end = endPadding + 8.dp,
+                            top = topPadding + 8.dp,
+                            bottom = bottomPadding + 8.dp
+                        ),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         items(uiState.posts) { post ->
@@ -94,14 +115,28 @@ fun PostItem(post: Post) {
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
             Text(text = post.content)
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(8.dp))
             Row(
-                horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(text = "Score: ${post.score}")
-                Text(text = "${post.replyCount} replies")
-                Text(text = post.timeAgo)
+                // Distribute the three pieces (score, replies, time) evenly and align
+                // their text so they don't wrap awkwardly along the card edge.
+                Text(
+                    text = "Score: ${post.score}",
+                    modifier = Modifier.weight(1f),
+                    textAlign = TextAlign.Start
+                )
+                Text(
+                    text = "${post.replyCount} replies",
+                    modifier = Modifier.weight(1f),
+                    textAlign = TextAlign.Center
+                )
+                Text(
+                    text = post.timeAgo,
+                    modifier = Modifier.weight(1f),
+                    textAlign = TextAlign.End
+                )
             }
         }
     }

@@ -1,15 +1,10 @@
 package com.example.campusyap
 
 import android.os.Bundle
-import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBox
 import androidx.compose.material.icons.filled.Favorite
@@ -19,14 +14,9 @@ import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffo
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.tooling.preview.PreviewScreenSizes
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.LayoutDirection
 import com.example.campusyap.ui.feed.FeedScreen
 import com.example.campusyap.ui.theme.CampusYapTheme
-import com.example.campusyap.data.preferences.PreferencesManager
-import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -59,8 +49,17 @@ fun CampusYapApp() {
         }
     ) {
         Scaffold(modifier = Modifier.fillMaxSize()) { padding ->
+            // Remove top padding so the FeedScreen content can extend to the top of the window.
+            // Keep start/end and bottom padding to avoid overlapping navigation bars.
+            val start = padding.calculateStartPadding(LayoutDirection.Ltr)
+            val end = padding.calculateEndPadding(LayoutDirection.Ltr)
+            val bottom = padding.calculateBottomPadding()
+
             when (currentDestination) {
-                AppDestinations.HOME -> FeedScreen(modifier = Modifier.padding(padding))
+                AppDestinations.HOME -> FeedScreen(
+                    modifier = Modifier.padding(start = start, end = end, bottom = bottom),
+                    scaffoldPadding = padding
+                )
                 AppDestinations.FAVORITES -> Text(
                     text = "Favorites",
                     modifier = Modifier.padding(padding)
