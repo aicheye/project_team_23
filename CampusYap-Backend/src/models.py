@@ -119,7 +119,7 @@ class Reply(db.Model):
 
     id = db.Column(db.Uuid, primary_key=True, default=uuid.uuid4, nullable=False)
     post_id = db.Column(db.Uuid, db.ForeignKey('posts.id', ondelete='CASCADE'), nullable=False)
-    anon_id = db.Column(db.Uuid, nullable=False)
+    anon_id = db.Column(db.String(64), nullable=False) # SHA-256 Hash
     content = db.Column(db.Text, nullable=False)
     created_at = db.Column(db.DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False)
 
@@ -140,7 +140,7 @@ class Vote(db.Model):
 
     id = db.Column(db.Uuid, primary_key=True, default=uuid.uuid4, nullable=False)
     post_id = db.Column(db.Uuid, db.ForeignKey('posts.id', ondelete='CASCADE'), nullable=False)
-    anon_id = db.Column(db.Uuid, nullable=False)
+    anon_id = db.Column(db.String(64), nullable=False) # SHA-256 hash
     vote_type = db.Column(db.Boolean, nullable=False)
     created_at = db.Column(db.DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False)
 
@@ -163,7 +163,7 @@ class Flag(db.Model):
 
     id = db.Column(db.Uuid, primary_key=True, default=uuid.uuid4, nullable=False)
     post_id = db.Column(db.Uuid, db.ForeignKey('posts.id', ondelete='CASCADE'), nullable=False)
-    anon_id = db.Column(db.Uuid, nullable=False)
+    anon_id = db.Column(db.String(64), nullable=False) # SHA-256 hash
     reason = db.Column(db.String(50), nullable=True)
     created_at = db.Column(db.DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False)
 
