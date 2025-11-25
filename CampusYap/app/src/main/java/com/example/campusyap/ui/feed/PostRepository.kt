@@ -11,23 +11,6 @@ import android.text.format.DateUtils
 import java.time.OffsetDateTime
 import com.example.campusyap.utils.formatRelativeTime
 
-fun formatTimeAgo(isoString: String): String {
-    return try {
-        val time = OffsetDateTime.parse(isoString).toInstant().toEpochMilli()
-        val now = System.currentTimeMillis()
-
-        DateUtils.getRelativeTimeSpanString(
-            time,
-            now,
-            DateUtils.MINUTE_IN_MILLIS,
-            DateUtils.FORMAT_ABBREV_RELATIVE
-        ).toString()
-
-    } catch (e: Exception) {
-        "unknown"
-    }
-}
-
 class PostRepository(private val baseUrl: String = "http://10.36.113.34:5000") {
 
     suspend fun getPosts(lat: Double, lon: Double): Result<List<Post>> {
