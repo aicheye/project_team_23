@@ -259,3 +259,73 @@ class TestReplyRateLimits:
             )
             assert response.status_code == 429
             assert response.headers.get('Retry-After') == '3600'
+
+
+# ============================================================================
+# RETRY-AFTER HEADER TESTS
+# ============================================================================
+
+class TestRetryAfterHeader:
+    """Test that Retry-After header is properly set"""
+
+    def test_post_429_has_retry_after(self, client, verified_device_1):
+        """Post rate limit includes Retry-After: 3600"""
+        # Hit limit
+        for i in range(10):
+            client.post(
+                '/api/post',
+                headers={'Authorization': f'Bearer {verified_device_1}'},
+                json={
+                    'content': f'Post {i+1}',
+                    'latitude': 43.4723,
+                    'longitude': -80.5449
+                }
+            )
+        
+        # Trigger 429
+        response = client.post(
+            '/api/post',
+            headers={'Authorization': f'Bearer {verified_device_1}'},
+            json={
+                'content': 'Rate limited',
+                'latitude': 43.4723,
+                'longitude': -80.5449
+            }
+        )
+        
+        assert response.status_code == 429
+        assert 'Retry-After' in response.headers
+        assert response.headers['Retry-After'] == '3600'
+    
+    def test_reply_429_has_retry_after(self, client, verified_device_1, verified_device_2):
+        """Reply rate limit includes Retry-After: 3600"""
+        # Create post
+        post_response = client.post(
+            '/api/post',
+            headers={'Authorization': f'Bearer {verified_device_2}'},
+            json={
+                'content': 'Test post',
+                'latitude': 43.4723,
+                'longitude': -80.5449
+            }
+        )
+        post_id = post_response.get_json()['post']['id']
+        
+        # Hit limit
+        for i in range(20):
+            client.post(
+                f'/api/reply/{post_id}',
+                headers={'Authorization': f'Bearer {verified_device_1}'},
+                json={'content': f'Reply {i+1}'}
+            )
+        
+        # Trigger 429
+        response = client.post(
+            f'/api/reply/{post_id}',
+            headers={'Authorization': f'Bearer {verified_device_1}'},
+            json={'content': 'Rate limited'}
+        )
+        
+        assert response.status_code == 429
+        assert 'Retry-After' in response.headers
+        assert response.headers['Retry-After'] == '3600'
