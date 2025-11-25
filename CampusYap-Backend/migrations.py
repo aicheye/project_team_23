@@ -15,7 +15,6 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')
 from src.app import create_app
 from src.models import db, Verification, Post, Reply, Vote, Flag
 
-
 def hash_id(value):
     """Helper function to hash UUIDs/emails (SHA-256)"""
     return hashlib.sha256(value.encode()).hexdigest()
