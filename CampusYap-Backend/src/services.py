@@ -169,7 +169,7 @@ def create_verification_record(device_id: str, email: str) -> str:
     # Upsert behavior: try to find existing by device or email
     verification = None
     if device_id_hash:
-        verification = Verification.query.get(device_id_hash)
+        verification = Verification.session.get(device_id_hash)
     if not verification:
         verification = Verification.query.filter_by(email=email).first()
 
@@ -221,7 +221,7 @@ def confirm_token(token_plain: str) -> tuple[bool, str] :
 def verify_device_email(device_id: str):
     """Check if the device has a verified email."""
     device_id_hash = _sha256_hash(device_id)
-    verification = Verification.query.get(device_id_hash)
+    verification = db.session.get(Verification, device_id_hash)
     if not verification or not verification.verified:
         return False, None
     return True, verification.email
@@ -317,7 +317,7 @@ def get_posts_by_location(user_lat, user_lon, radius_km=10, sort='hot', limit=20
 
 def get_post_by_id(post_id):
     """Get post by ID"""
-    return Post.query.get(post_id)
+    return db.session.get(Post, post_id)
 
 
 # ============================================================================
@@ -330,7 +330,7 @@ def create_reply(post_id, anon_id, content):
     Returns: Reply object or None if post doesn't exist
     """
     # TODO: Sprint 3 - US-3.4 (Reply Backend)
-    post = Post.query.get(post_id)
+    post = db.session.get(Post, post_id)
     if not post:
         return None
     
@@ -366,7 +366,7 @@ def create_or_update_vote(post_id, anon_id, vote_type):
     Returns: Updated post score
     """
     # TODO: Sprint 3 - US-3.1 (Voting Backend)
-    post = Post.query.get(post_id)
+    post = db.session.get(Post, post_id)
     if not post:
         return None
 
@@ -422,7 +422,7 @@ def create_flag(post_id, anon_id, reason):
     Returns: True if successful, False if already flagged
     """
     # TODO: Sprint 4 - US-4.1 (Flag/Report Backend)
-    post = Post.query.get(post_id)
+    post = db.session.get(Post, post_id)
     if not post:
         return False
 
