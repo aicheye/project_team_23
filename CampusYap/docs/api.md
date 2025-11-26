@@ -35,14 +35,14 @@ CampusYap is a location-based anonymous social platform for university campuses.
 
 ## Authentication
 
-All endpoints (except health checks) require verification through a registered device. The authentication flow is:
+All endpoints (except health checks and verification endpoints) require verification through a registered device.  
+The authentication flow is:
 
 1. **Device Registration**: Send email + device_id to `/api/verify`
 2. **Email Confirmation**: User clicks verification link with token
-3. **Verified Access**: Use device_id in subsequent requests
+3. **Verified Access**: Use device_id in requests to access protected endpoints
 
 ### Required Fields
-- `device_id`: Device UUID string (consistent per device, not hashed)
 - `anon_id`: UUID string for anonymous posting (can vary per post, not hashed)
 
 **Note:** Both IDs should be sent as plain UUID strings. The backend handles any necessary hashing internally.
@@ -130,10 +130,7 @@ Request a verification token for a university email address.
 #### Success Response
 ```json
 {
-  "message": "Verification token generated",
-  "email": "user@uwaterloo.ca",
-  "token": "abc123xyz789",
-  "expires_at": "2025-11-13T13:00:00.000000+00:00"
+  "message": "Verification code sent if email is valid"
 }
 ```
 
@@ -144,24 +141,19 @@ Request a verification token for a university email address.
 - `400` - Invalid email domain (must be uwaterloo.ca or mylaurier.ca)
 - `500` - Server error creating verification
 
-**Note:** The `token` field in the response is for testing only and will be removed in production. Users will receive the token via email.
-
 ---
 
 ### 4. Confirm Email Verification
-**GET** `/api/confirm/<token>?email=user@uwaterloo.ca`
+**GET** `/api/confirm/<token>`
 
 Confirm email verification using the token sent via email.
 
 #### URL Parameters
 - `token` (string, required): Verification token from email
 
-#### Query Parameters
-- `email` (string, required): Email address being verified
-
 #### Example
 ```
-GET /api/confirm/abc123xyz789?email=user@uwaterloo.ca
+GET /api/confirm/123456
 ```
 
 #### Success Response
@@ -207,7 +199,7 @@ GET /api/verify/550e8400-e29b-41d4-a716-446655440000
 #### Response
 ```json
 {
-  "device_id": "550e8400-e29b-41d4-a716-446655440000",
+  "message": "Device verified",
   "email": "user@uwaterloo.ca",
   "verified": true
 }
@@ -227,10 +219,12 @@ GET /api/verify/550e8400-e29b-41d4-a716-446655440000
 
 Create a new anonymous post at the user's location.
 
+#### Request Headers
+- `Authorization: Bearer <device_id>`
+
 #### Request Body
 ```json
 {
-  "device_id": "550e8400-e29b-41d4-a716-446655440000",
   "anon_id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
   "content": "This is my post content!",
   "latitude": 43.4723,
@@ -239,46 +233,140 @@ Create a new anonymous post at the user's location.
 ```
 
 #### Fields
-- `device_id` (string, required): Verified device UUID identifier
+- `device_id` (string, required): Verified device UUID identifier (from Authorization header)
 - `anon_id` (string, required): Anonymous UUID identifier for this post
 - `content` (string, required): Post text (1-200 characters)
 - `latitude` (float, required): Post location latitude (-90 to 90)
 - `longitude` (float, required): Post location longitude (-180 to 180)
 
-#### Success Response
-```json
-{
-  "message": "Post created successfully",
-  "post": {
-    "id": 123,
-    "content": "This is my post content!",
-    "latitude": 43.4723,
-    "longitude": -80.5449,
-    "score": 0,
-    "created_at": "2025-11-13T12:00:00.000000",
-    "reply_count": 0
-  }
-}
+#### What Was Implemented
+
+The **POST /api/post** endpoint with:
+- ✅ Campus geofence validation (10km radius from UWaterloo or Laurier)
+- ✅ Rate limiting (10 posts per hour per user)
+- ✅ Content validation (1-200 characters)
+- ✅ Anonymous ID hashing (SHA-256)
+- ✅ Privacy-focused coordinate rounding
+- ✅ Comprehensive error handling
+
+### Prerequisites
+- Python 3.8+
+- Flask app running
+- MySQL database configured
+
+#### 1. Start the Server & Export Variables
+```bash
+cd CampusYap-Backend
+python init_db.py # clears the database
+python app.py
+
+export BASE_URL="http://127.0.0.1:5000"
+export DEVICE_ID="test-123"
 ```
 
-**Status Code:** `201 Created`
+Server should start on http://localhost:5000
 
-#### Error Responses
-- `400` - Missing required field (device_id, anon_id, content, latitude, longitude)
-- `400` - Content must be 1-200 characters
-- `400` - Invalid coordinates
-- `403` - Device email not verified
-- `500` - Failed to create post
+#### 2. Test API Health
+```bash
+curl http://localhost:5000/api/health
+```
+
+Expected: `{"status": "healthy", ...}`
+
+#### 3. Create Test User
+```bash
+curl -X POST "$BASE_URL/api/verify" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "email": "test@uwaterloo.ca",
+    "device_id": "'"$DEVICE_ID"'"
+  }'
+```
+
+Run `export TOKEN="PASTE_TOKEN_HERE"` from response.
+
+#### 4. Verify Email
+```bash
+curl "$BASE_URL/api/confirm/$TOKEN?device_id=$DEVICE_ID"
+```
+
+Expected: `{"verified": true, ...}`
+
+#### 5. Create Post (Success)
+```bash
+curl -X POST "$BASE_URL/api/post" \
+  -H "Authorization: Bearer $DEVICE_ID" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "content": "Hello from Waterloo! I am in between SLC and MC.",
+    "latitude": 43.4723,
+    "longitude": -80.5449
+  }'
+```
+
+Expected: `201 Created` with post details
+
+#### 6. Test Geofence (Failure)
+```bash
+curl -X POST "$BASE_URL/api/post" \
+  -H "Authorization: Bearer $DEVICE_ID" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "content": "I am in Nathan Phillips Square, downtown Toronto, nowhere close to Waterloo.",
+    "latitude": 43.6532,
+    "longitude": -79.3832
+  }'
+```
+
+Expected: `403 Forbidden` - "Location outside campus boundaries"
+
+---
+
+### Error Responses
+
+| Code | Condition | Response |
+|------|-----------|----------|
+| 400 | Missing fields | `{"error": "Missing required field: content"}` |
+| 400 | Content too short/long | `{"error": "Content must be 1-200 characters"}` |
+| 400 | Invalid coordinates | `{"error": "Invalid coordinates"}` |
+| 401 | No auth header | `{"error": "Unauthorized"}` |
+| 401 | Device not verified | `{"error": "Device not verified"}` |
+| 403 | Outside geofence | `{"error": "Location outside campus boundaries"}` |
+| 429 | Rate limit exceeded | `{"error": "Rate limit exceeded. Maximum 10 posts per hour."}` |
+| 500 | Server error | `{"error": "Failed to create post: {details}"}` |
+
+## Performance Notes
+
+### Database Queries per Request
+1. Authentication check: 1 SELECT on `verifications`
+2. Rate limit check: 1 COUNT on `posts` (filtered by anon_id, created_at)
+3. Post creation: 1 INSERT on `posts`
+
+**Total:** ~3 queries per request
+
+### Recommended Indexes
+```sql
+-- For rate limiting queries
+CREATE INDEX idx_posts_rate_limit ON posts(anon_id, created_at);
+
+-- Already exists from schema
+CREATE INDEX idx_location ON posts(latitude, longitude);
+CREATE INDEX idx_created_at ON posts(created_at);
+```
+
+### Expected Response Times
+- POST /api/post (success): 50-100ms
+- POST /api/post (geofence fail): 10-20ms (fails before DB)
+- POST /api/post (rate limit fail): 30-50ms (one COUNT query)
 
 ---
 
 ### 7. Get Posts Feed
-**GET** `/api/posts?device_id=<device_id>&lat=<latitude>&lon=<longitude>&sort=<sort_method>&limit=<limit>&offset=<offset>`
+**GET** `/api/posts?lat=<latitude>&lon=<longitude>&sort=<sort_method>&limit=<limit>&offset=<offset>`
 
 Retrieve posts near a specific location.
 
 #### Query Parameters
-- `device_id` (string, required): Verified device identifier
 - `lat` (float, required): User's current latitude
 - `lon` (float, required): User's current longitude
 - `sort` (string, optional): Sort method - `hot`, `new`, or `top` (default: `hot`)
@@ -290,9 +378,15 @@ Retrieve posts near a specific location.
 - `new` - Newest posts first
 - `top` - Highest scored posts
 
+#### Request Headers
+- `Authorization: Bearer <device_id>`
+
+#### Fields
+- `device_id` (string, required): Verified device UUID identifier (from Authorization header)
+
 #### Example
 ```
-GET /api/posts?device_id=550e8400-e29b-41d4-a716-446655440000&lat=43.4723&lon=-80.5449&sort=hot&limit=20&offset=0
+GET /api/posts?&lat=43.4723&lon=-80.5449&sort=hot&limit=20&offset=0
 ```
 
 #### Success Response
@@ -300,7 +394,7 @@ GET /api/posts?device_id=550e8400-e29b-41d4-a716-446655440000&lat=43.4723&lon=-8
 {
   "posts": [
     {
-      "id": 123,
+      "id": "00000000-0000-0000-0000-000000000000",
       "content": "This is a post!",
       "latitude": 43.4723,
       "longitude": -80.5449,
@@ -310,7 +404,7 @@ GET /api/posts?device_id=550e8400-e29b-41d4-a716-446655440000&lat=43.4723&lon=-8
       "rank_score": 42.5
     },
     {
-      "id": 124,
+      "id": "00000000-0000-0000-0000-000000000001",
       "content": "Another post nearby",
       "latitude": 43.4725,
       "longitude": -80.5450,
@@ -328,6 +422,80 @@ GET /api/posts?device_id=550e8400-e29b-41d4-a716-446655440000&lat=43.4723&lon=-8
 ```
 
 **Status Code:** `200 OK`
+
+### Unit Tests
+
+Following the same procedure the POST endpoint, verify your device before testing.
+
+### Example Posts
+
+```bash
+# Create post 1 (will be older)
+curl -X POST http://localhost:5000/api/post \
+  -H "Authorization: Bearer test-device-123" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "content": "First post - older",
+    "latitude": 43.4723,
+    "longitude": -80.5449
+  }'
+
+# Wait a few seconds, then create post 2
+sleep 3
+curl -X POST http://localhost:5000/api/post \
+  -H "Authorization: Bearer test-device-123" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "content": "Second post - newer",
+    "latitude": 43.4720,
+    "longitude": -80.5450
+  }'
+
+# Now vote on posts to test "top" sorting
+# Upvote post 1 (get post_id from create response)
+curl -X POST http://localhost:5000/api/vote/POST_ID_1 \
+  -H "Authorization: Bearer test-device-123" \
+  -H "Content-Type: application/json" \
+  -d '{"vote_type": true}'
+
+# Create another device and upvote again
+curl -X POST http://localhost:5000/api/vote/POST_ID_1 \
+  -H "Authorization: Bearer test-device-456" \
+  -H "Content-Type: application/json" \
+  -d '{"vote_type": true}'
+```
+
+#### 1. Test Default (Hot) Sorting
+```bash
+curl -H "Authorization: Bearer test-device-123" \
+"http://localhost:5000/api/posts?lat=43.4723&lon=-80.5449"
+```
+
+#### 2. Test Hot Sorting (Explicit)
+```bash
+curl -H "Authorization: Bearer test-device-123" \
+  "http://localhost:5000/api/posts?lat=43.4723&lon=-80.5449&sort=hot"
+```
+
+#### 3. Test New Sorting
+```bash
+curl -H "Authorization: Bearer test-device-123" \
+  "http://localhost:5000/api/posts?lat=43.4723&lon=-80.5449&sort=top"
+```
+
+#### 4. Test Top Sorting
+```bash
+curl -H "Authorization: Bearer test-device-123" \
+  "http://localhost:5000/api/posts?lat=43.4723&lon=-80.5449&sort=top"
+```
+
+#### 5. Test Invalid Sorting
+```bash
+curl -H "Authorization: Bearer test-device-123" \
+  "http://localhost:5000/api/posts?lat=43.4723&lon=-80.5449&sort=invalid"
+```
+
+#### 6. Test Sorting with Pagination
 
 #### Error Responses
 - `400` - Missing device parameter
@@ -349,16 +517,22 @@ Retrieve details for a specific post.
 #### URL Parameters
 - `post_id` (integer, required): Post identifier
 
+#### Request Headers
+- `Authorization: Bearer <device_id>`
+
+#### Fields
+- `device_id`: Verified device UUID identifier (from Authorization header)
+
 #### Example
 ```
-GET /api/post/123
+GET /api/post/00000000-0000-0000-0000-000000000000
 ```
 
 #### Success Response
 ```json
 {
   "post": {
-    "id": 123,
+    "id": "00000000-0000-0000-0000-000000000000",
     "content": "This is my post content!",
     "latitude": 43.4723,
     "longitude": -80.5449,
@@ -390,17 +564,19 @@ Create a reply to an existing post.
 #### URL Parameters
 - `post_id` (integer, required): Post to reply to
 
+#### Request Headers
+- `Authorization: Bearer <device_id>`
+
 #### Request Body
 ```json
 {
-  "device_id": "550e8400-e29b-41d4-a716-446655440000",
   "anon_id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
   "content": "This is my reply!"
 }
 ```
 
 #### Fields
-- `device_id` (string, required): Verified device UUID identifier
+- `device_id` (string, required): Verified device UUID identifier (from Authorization header)
 - `anon_id` (string, required): Anonymous UUID identifier for this reply
 - `content` (string, required): Reply text (1-200 characters)
 
@@ -436,9 +612,15 @@ Retrieve all replies for a specific post.
 #### URL Parameters
 - `post_id` (integer, required): Post identifier
 
+#### Request Headers
+- `Authorization: Bearer <device_id>`
+
+#### Fields
+- `device_id` (string, required): Verified device UUID identifier (from Authorization header)
+
 #### Example
 ```
-GET /api/replies/123
+GET /api/replies/00000000-0000-0000-0000-000000000000
 ```
 
 #### Success Response
@@ -446,13 +628,13 @@ GET /api/replies/123
 {
   "replies": [
     {
-      "id": 456,
+      "id": "00000000-0000-0000-0000-000000000000",
       "post_id": 123,
       "content": "First reply!",
       "created_at": "2025-11-13T12:30:00.000000"
     },
     {
-      "id": 457,
+      "id": "00000000-0000-0000-0000-000000000001",
       "post_id": 123,
       "content": "Second reply!",
       "created_at": "2025-11-13T12:35:00.000000"
@@ -479,17 +661,19 @@ Upvote or downvote a post. Updates existing vote if user has already voted.
 #### URL Parameters
 - `post_id` (integer, required): Post to vote on
 
+#### Request Headers
+- `Authorization: Bearer <device_id>`
+
 #### Request Body
 ```json
 {
-  "device_id": "550e8400-e29b-41d4-a716-446655440000",
   "anon_id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
   "vote_type": true
 }
 ```
 
 #### Fields
-- `device_id` (string, required): Verified device UUID identifier
+- `device_id` (string, required): Verified device UUID identifier (from Authorization header)
 - `anon_id` (string, required): Anonymous UUID identifier
 - `vote_type` (boolean, required): `true` for upvote, `false` for downvote
 
@@ -497,7 +681,7 @@ Upvote or downvote a post. Updates existing vote if user has already voted.
 ```json
 {
   "message": "Vote recorded",
-  "post_id": 123,
+  "post_id": "00000000-0000-0000-0000-000000000000",
   "vote_type": "upvote",
   "new_score": 16
 }
@@ -526,17 +710,19 @@ Report a post for violating community guidelines.
 #### URL Parameters
 - `post_id` (integer, required): Post to flag
 
+#### Request Headers
+- `Authorization: Bearer <device_id>`
+
 #### Request Body
 ```json
 {
-  "device_id": "550e8400-e29b-41d4-a716-446655440000",
   "anon_id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
   "reason": "spam"
 }
 ```
 
 #### Fields
-- `device_id` (string, required): Verified device UUID identifier
+- `device_id` (string, required): Verified device UUID identifier (from Authorization header)
 - `anon_id` (string, required): Anonymous UUID identifier
 - `reason` (string, required): Flag reason - `spam`, `indecency`, `illegal`, or `other`
 

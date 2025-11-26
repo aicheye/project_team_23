@@ -1,9 +1,22 @@
 from .models import db, Verification, Post, Reply, Vote, Flag
 from datetime import datetime, timezone, timedelta
+from sqlalchemy import func, desc
+from math import radians, cos, sin, asin, sqrt, atan2
 import hashlib
 import secrets
-from uuid import UUID
+from flask import current_app
+import mailtrap
 
+# ============================================================================
+# CAMPUS COORDINATES
+# ============================================================================
+
+CAMPUS_LOCATIONS = {
+    'uwaterloo': {'lat': 43.4723, 'lon': -80.5449, 'name': 'University of Waterloo'},
+    'laurier': {'lat': 43.4747, 'lon': -80.5255, 'name': 'Wilfrid Laurier University'}
+}
+
+CAMPUS_RADIUS_KM = 10.0
 
 # ============================================================================
 # HELPER FUNCTIONS
@@ -14,99 +27,207 @@ def _sha256_hash(value):
     return hashlib.sha256(value.encode()).hexdigest()
 
 
-def generate_token():
+def _generate_token():
     """Generate 6-digit verification token"""
     return ''.join([str(secrets.randbelow(10)) for _ in range(6)])
 
-
-def _ensure_uuid(value) -> UUID | None:
+def _haversine_distance(lat1, lon1, lat2, lon2):
     """
-    Ensure value is a valid UUID string or UUID object
-    Returns: UUID object or None
+    haversine_distance(lat1, lon1, lat2, lon2)
+    Calculate distance between two points on the Earth using the Haversine formula.
+
+    arguments:  lat1, lon1 are coordinates of point 1
+                lat2, long2 are coordinates of point 2
+
+    returns: distance in km
     """
-    if isinstance(value, UUID):
-        return value
-    if value is None:
-        return None
+    R = 6371.0 # earth radius in km
 
-    try:
-        return UUID(value)
-    except ValueError:
-        try:
-            return UUID(bytes=value)
-        except ValueError:
-            return None
+    # Convert degrees to radians
+    lat1_rad = radians(lat1)
+    lon1_rad = radians(lon1)
+    lat2_rad = radians(lat2)
+    lon2_rad = radians(lon2)
 
+    dlat = lat2_rad - lat1_rad
+    dlon = lon2_rad - lon1_rad
+
+    # Here's the formula =-)
+    a = sin(dlat / 2) ** 2 + cos(lat1_rad) * cos(lat2_rad) * sin(dlon / 2)**2
+    c = 2 * asin(sqrt(a))
+
+    return (R * c)
+
+def _is_in_geofence(latitude, longitude):
+    """
+    is_in_geofence(latitude, longitude)
+    Checks if user coordinates are within campus bounds.
+
+    arguments: user's position in latitude and longitude
+    returns: boolean, depending if the user is in bounds or not
+    """
+    for campus_key, campus in CAMPUS_LOCATIONS.items():
+        distance = _haversine_distance(
+            latitude, longitude,
+            campus['lat'], campus['lon']
+        )
+        if (distance <= CAMPUS_RADIUS_KM):
+            return True
+    return False
+
+def _check_rate_limit(anon_id_hash, max_posts=10, window_hours=1):
+    """
+    check_rate_limit()
+    Checks if a user has exceeded their post rate limit.
+
+    arguments:
+    anon_id_hash: hashed anonymous id
+    max_posts = maximum posts allowed, default is 10
+    window_hours = time window in hours, default is 1hr
+
+    returns: True/False depending on the time limit
+    """
+    cutoff_time = datetime.now(timezone.utc) - timedelta(hours=window_hours)
+    recent_posts = Post.query.filter(
+        Post.anon_id == anon_id_hash,
+        Post.created_at >= cutoff_time
+    ).count()
+
+    return recent_posts < max_posts
 
 # ============================================================================
 # VERIFICATION SERVICES
 # ============================================================================
 
-def create_verification_record(email, device_id):
-    """
-    Create or update verification record
-    Returns: (token, expires_at) tuple
-    """
-    # TODO: Sprint 1 - US-1.3 (Email Verification Backend)
-    token = _generate_pin()
-    token_hash = _sha256_hash(token)
-    expires_at = datetime.now(timezone.utc) + timedelta(minutes=15)
+def haversine_float(lat1, lon1, lat2, lon2):
+    R = 6371.0
+    lat1, lon1, lat2, lon2 = map(radians, [lat1, lon1, lat2, lon2])
+    dlat = lat2 - lat1
+    dlon = lon2 - lon1
 
-    # Check if verification already exists
-    verification = Verification.query.filter_by(email=email).first()
+    h = sin(dlat/2)**2 + cos(lat1)*cos(lat2)*sin(dlon/2)**2
+    return R * 2 * atan2(sqrt(h), sqrt(1 - h))
+
+# ============================================================================
+# VERIFICATION SERVICES
+# ============================================================================
+
+def send_verification_email(email: str, token: str) -> None:
+    """Send the verification token to the provided email using SMTP settings from config.
+
+    Falls back to logging the token if SMTP is not configured.
+    """
+    app = current_app._get_current_object()
+
+    client = mailtrap.MailtrapClient(
+        token=current_app.config.get("MAILTRAP_API_KEY"),
+        sandbox=current_app.config.get("MAILTRAP_SANDBOX")
+    )
+
+    mail_from = app.config.get('MAIL_FROM')
+
+    subject = 'Your CampusYap verification code'
+    body = f'Your CampusYap code is: {token}\nIt expires in {app.config.get("VERIFICATION_EXPIRE_MINUTES", 15)} minutes.'
+
+    if not client:
+        app.logger.warning('Mailtrap client failed to initialize - verification token for %s: %s', email, token)
+        return
+
+    try:
+        mail = mailtrap.Mail(
+            sender=mailtrap.Address(email=mail_from, name='CampusYap Support'),
+            to=[mailtrap.Address(email=email)],
+            subject=subject,
+            text=body
+        )
+        client.send(mail)
+        app.logger.info('Sent verification email to %s', email)
+    except Exception as e:
+        app.logger.exception('Failed to send verification email: %s', e)
+        # Do not raise - delivery failures should not break endpoint; token still stored
+
+
+def create_verification_record(device_id: str, email: str) -> str:
+    """Create or update a Verification record for device+email, return the plaintext token.
+
+    Stores the hashed token and expiry in the DB.
+    """
+    device_id_hash = _sha256_hash(device_id)
+
+    token = _generate_token()
+    token_hash = _sha256_hash(token)
+    expire_minutes = int(current_app.config.get('VERIFICATION_EXPIRE_MINUTES', 15))
+    expires_at = datetime.now(timezone.utc) + timedelta(minutes=expire_minutes)
+
+    # Upsert behavior: try to find existing by device or email
+    verification = None
+    if device_id_hash:
+        verification = Verification.query.get(device_id_hash)
+    if not verification:
+        verification = Verification.query.filter_by(email=email).first()
 
     if verification:
-        # Update existing
+        verification.device_id = device_id_hash
+        verification.email = email
         verification.token = token_hash
-        verification.device_id = device_id
-        verification.expires_at = expires_at
         verification.verified = False
+        verification.created_at = datetime.now(timezone.utc)
+        verification.expires_at = expires_at
     else:
-        # Create new
         verification = Verification(
+            device_id=device_id_hash,
             email=email,
             token=token_hash,
-            device_id=device_id,
             expires_at=expires_at
         )
         db.session.add(verification)
 
     db.session.commit()
-    return token, expires_at
+    return token
 
 
-def confirm_token(email, token):
+def confirm_token(token_plain: str) -> tuple[bool, str] :
+    """Validate the provided token (plain), mark email verified and return a session token string.
+
+    Returns (success: bool, message_or_session_token: str)
     """
-    Verify token and mark email as verified
-    Returns: True if successful, False otherwise
-    """
-    # TODO: Sprint 1 - US-1.3 (Email Verification Backend)
-    verification = Verification.query.filter_by(email=email).first()
+    token_hash = _sha256_hash(token_plain)
+    now = datetime.now(timezone.utc)
 
+    verification = Verification.query.filter_by(token=token_hash).first()
     if not verification:
-        return False
+        return False, 'Invalid token'
 
-    # Check token match
-    token_hash = _sha256_hash(token)
-    if verification.token != token_hash:
-        return False
+    expires_at = verification.expires_at
+    expires_at = expires_at.replace(tzinfo=timezone.utc) if expires_at.tzinfo is None else expires_at
+    if verification.expires_at and expires_at < now:
+        return False, 'Token expired'
 
-    # Check expiry
-    if datetime.now(timezone.utc) > verification.expires_at:
-        return False
-
-    # Mark as verified
+    # mark verified
     verification.verified = True
-    verification.token = None  # Clear token after use
+    verification.token = None  # Invalidate token
     db.session.commit()
 
-    return True
+    return True, str(verification.email)
 
 
-def verify_device_email(device_id):
-    """Check if email is verified"""
-    verification = Verification.query.filter_by(device_id=_sha256_hash(device_id)).first()
-    return verification and verification.verified, verification.email if verification else None
+def verify_device_email(device_id: str):
+    """Check if the device has a verified email."""
+    device_id_hash = _sha256_hash(device_id)
+    verification = Verification.query.get(device_id_hash)
+    if not verification or not verification.verified:
+        return False, None
+    return True, verification.email
+
+def authenticate(token: str):
+    """Authenticate device by token"""
+    if not (token and token.startswith('Bearer ')):
+        return False
+    device_id = token.split(' ')[1]
+
+    # verify_device_id returns (bool, email)
+    # We just need the boolean status
+    return verify_device_email(device_id)[0]
 
 
 # ============================================================================
@@ -115,10 +236,25 @@ def verify_device_email(device_id):
 
 def create_post(anon_id, content, latitude, longitude):
     """
-    Create a new post
-    Returns: Post object
+    Create a new post with validation
+    Args:
+        anon_id: unhashed anonymous id (will be hashed and served buffet style)
+        content: Post content (1-200 chars)
+        latitude: Post latitude
+        longitude: Post longitude
+
+    Returns: Post object on success
+    Raises: ValueError for validation features
     """
-    # TODO: Sprint 1 - US-1.4 (Create Post Endpoint)
+
+    anon_id_hash = _sha256_hash(anon_id)
+
+    if not _is_in_geofence(latitude, longitude):
+        raise ValueError("Location outside campus.")
+
+    if not _check_rate_limit(anon_id_hash):
+        raise ValueError("Too many posts. You can post a maximum of 10 times per hour.")
+
     post = Post(
         anon_id=_sha256_hash(anon_id),
         content=content,
@@ -136,8 +272,7 @@ def create_post(anon_id, content, latitude, longitude):
 def get_posts_by_location(user_lat, user_lon, radius_km=10, sort='hot', limit=20, offset=0):
     """
     Get posts within radius of user location
-    TODO: Sprint 2 - UC-2 (Location-Based Feed) - YOUR JOB!
-    
+
     Args:
         user_lat: User's latitude
         user_lon: User's longitude
@@ -145,23 +280,29 @@ def get_posts_by_location(user_lat, user_lon, radius_km=10, sort='hot', limit=20
         sort: 'hot', 'new', or 'top'
         limit: Number of posts to return
         offset: Pagination offset
-    
+
     Returns: List of Post objects
     """
-    # PLACEHOLDER - Implement Haversine distance formula here
-    # For now, just return all non-hidden posts
-    query = Post.query.filter_by(hidden=False)
+    # Haversine distance calculation
+    distance = 6371 * func.acos(
+        func.cos(func.radians(user_lat)) *
+        func.cos(func.radians(Post.latitude)) *
+        func.cos(func.radians(Post.longitude) - func.radians(user_lon)) +
+        func.sin(func.radians(user_lat)) *
+        func.sin(func.radians(Post.latitude))
+    )
 
-    # TODO: Add geolocation filtering (Haversine formula)
-    # TODO: Add sorting logic
+    query = Post.query.filter(distance <= radius_km, Post.hidden==False)
 
+    # US-2.6, server-side sorting and index, refer to routes.py to see how this is used
     if sort == 'new':
         query = query.order_by(Post.created_at.desc())
     elif sort == 'top':
         query = query.order_by(Post.score.desc(), Post.created_at.desc())
+
     else:  # 'hot'
-        # TODO: Implement rank_score sorting
-        query = query.order_by(Post.created_at.desc())
+        # Use sqlalchemy.desc() on the hybrid attribute to ensure a SQL expression is produced
+        query = query.order_by(desc(Post.rank_score), Post.created_at.desc())
 
     posts = query.limit(limit).offset(offset).all()
     return posts
@@ -181,18 +322,14 @@ def create_reply(post_id, anon_id, content):
     Create a reply to a post
     Returns: Reply object or None if post doesn't exist
     """
-    post_id_uuid = _ensure_uuid(post_id)
-
-    if not post_id_uuid:
-        return None
-
-    post = Post.query.get(post_id_uuid)
+    # TODO: Sprint 3 - US-3.4 (Reply Backend)
+    post = Post.query.get(post_id)
     if not post:
         return None
 
     reply = Reply(
-        post_id=post_id_uuid,
-        anon_id=_ensure_uuid(anon_id),
+        post_id=post_id,
+        anon_id=_sha256_hash(anon_id),
         content=content
     )
 
@@ -204,9 +341,7 @@ def create_reply(post_id, anon_id, content):
 
 def get_replies_for_post(post_id):
     """Get all replies for a post"""
-    return Reply.query.filter_by(
-        post_id=_ensure_uuid(post_id)
-    ).order_by(Reply.created_at.asc()).all()
+    return Reply.query.filter_by(post_id=post_id).order_by(Reply.created_at.asc()).all()
 
 
 # ============================================================================

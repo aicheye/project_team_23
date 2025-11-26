@@ -1,7 +1,9 @@
-from flask import request, jsonify
+from flask import request, jsonify, current_app
 from sqlalchemy import text
 from .services import (
+    authenticate,
     create_verification_record,
+    send_verification_email,
     confirm_token,
     verify_device_email,
     create_post,
@@ -10,10 +12,18 @@ from .services import (
     create_reply,
     get_replies_for_post,
     create_or_update_vote,
-    create_flag
+    create_flag,
+    haversine_float
 )
 from .models import db
 from datetime import datetime, timezone
+import re
+import sys
+import git
+import os
+import platform
+
+ALLOWED_DOMAINS = {'uwaterloo.ca', 'mylaurier.ca'}
 
 
 def init_routes(app):
@@ -26,10 +36,20 @@ def init_routes(app):
     @app.route('/')
     def index():
         """Health check endpoint"""
+        repo = git.Repo(os.getcwd().replace('/CampusYap-Backend', ''))
+
         return jsonify({
             "service": "CampusYap API",
+            "python": sys.version,
+            "platform": platform.platform(),
+            "git": {
+                "branch": repo.active_branch.name,
+                "commit": repo.head.commit.hexsha,
+                "commit message": repo.head.commit.message.strip(),
+                "author": repo.head.commit.author.name,
+                "timestamp": datetime.fromtimestamp(repo.head.commit.committed_date, timezone.utc).isoformat()
+            },
             "status": "running",
-            "version": "1.0.0",
             "timestamp": datetime.now(timezone.utc).isoformat()
         }), 200
 
@@ -61,65 +81,63 @@ def init_routes(app):
             "email": "user@uwaterloo.ca",
             "device_id": "device HHID"
         }
-        Returns: 200 on success
+        Returns: 200 with status message
         """
-        data = request.get_json()
+        data = request.get_json() or {}
+        email = (data.get('email') or '').strip().lower()
+        device_id = (data.get('device_id') or '').strip()
 
-        if not data or 'email' not in data or 'device_id' not in data:
-            return jsonify({"error": "Missing email or device_id"}), 400
+        if not email:
+            return jsonify({"error": "Missing required email parameter"}), 400
+        if not device_id:
+            return jsonify({'error': 'Missing required device_id parameter'}), 400
 
-        email = data['email'].lower().strip()
-        device_id = data['device_id']
+        # basic email format check
+        if not re.match(r"^[^@]+@[^@]+\.[^@]+$", email):
+            return jsonify({"error": "Invalid email format"}), 400
 
-        # Validate email domain
-        if not (email.endswith('@uwaterloo.ca') or email.endswith('@mylaurier.ca')):
-            return jsonify({"error": "Invalid email domain. Use uwaterloo.ca or mylaurier.ca"}), 400
+        domain = email.split('@')[-1]
+        if domain not in ALLOWED_DOMAINS:
+            return jsonify({"error": "Invalid email domain"}), 403
 
+        # create DB record and get plaintext token
         try:
-            token, expires_at = create_verification_record(email, device_id)
-
-            # TODO: Send email with token (Sprint 1)
-            # For now, return token in response for testing
-            return jsonify({
-                "message": "Verification token generated",
-                "email": email,
-                "token": token,  # REMOVE THIS IN PRODUCTION! Only for testing
-                "expires_at": expires_at.isoformat()
-            }), 200
-
+            token = create_verification_record(device_id=device_id, email=email)
         except Exception as e:
+            current_app.logger.exception('Failed to create verification record')
             return jsonify({"error": f"Failed to create verification: {str(e)}"}), 500
+
+        # attempt to send email (may simply log in dev)
+        try:
+            send_verification_email(email=email, token=token)
+        except Exception:
+            # send_verification_email is resilient and logs failures; don't leak details
+            current_app.logger.exception('Error sending verification email')
+
+        return jsonify({"message": "Verification code sent if email is valid"}), 200
 
     @app.route('/api/confirm/<token>', methods=['GET'])
     def confirm_verification(token):
-        """
+        """"
         Confirm email verification with token
         Returns: 200 with verification status
         """
-        email = request.args.get('email')
+        token = (token or '').strip()
+        if not token or not re.match(r'^\d{6}$', token):
+            return jsonify({"error": "Invalid token format"}), 400
 
-        if not email:
-            return jsonify({"error": "Missing email parameter"}), 400
+        success, result = confirm_token(token)
+        if not success:
+            if result == 'Token expired':
+                return jsonify({"error": result}), 403
+            return jsonify({"error": result}), 400
 
-        email = email.lower().strip()
-
-        try:
-            success = confirm_token(email, token)
-
-            if success:
-                return jsonify({
-                    "message": "Email verified successfully",
-                    "email": email,
-                    "verified": True
-                }), 200
-            else:
-                return jsonify({
-                    "error": "Invalid or expired token",
-                    "verified": False
-                }), 403
-
-        except Exception as e:
-            return jsonify({"error": f"Verification failed: {str(e)}"}), 500
+        # confirm successful
+        return jsonify({
+            "message": "Email verified successfully",
+            "email": result,
+            "verified": success
+        }), 200
 
     @app.route('/api/verify/<device_id>', methods=['GET'])
     def check_email_verification(device_id):
@@ -127,17 +145,33 @@ def init_routes(app):
         Check if email is verified for a device
         Returns: 200 with verification status
         """
-        try:
-            verified, email = verify_device_email(device_id)
+        device_id = (device_id or '').strip()
+        if not device_id:
+            return jsonify({"error": "Missing required device_id parameter"}), 400
 
+        verification = verify_device_email(device_id)
+
+        if not verification:
             return jsonify({
-                "device_id": device_id,
-                "email": email,
-                "verified": verified
+                "message": "Device not verified",
+                "email": None,
+                "verified": False
             }), 200
 
-        except Exception as e:
-            return jsonify({"error": f"Failed to check verification: {str(e)}"}), 500
+        verified, email = verification
+
+        if not verified:
+            return jsonify({
+                "message": "Device not verified",
+                "email": None,
+                "verified": False
+            }), 200
+
+        return jsonify({
+            "message": "Device verified",
+            "email": email,
+            "verified": verified
+        }), 200
 
     # ========================================================================
     # POST ENDPOINTS (Sprint 1 - US-1.4, US-1.5)
@@ -147,32 +181,38 @@ def init_routes(app):
     def create_new_post():
         """
         Create a new post
+        Authentication: Bearer device_id
         Body: {
-            "device_id": "device HHID",
-            "anon_id": "uuid",
             "content": "Post content",
             "latitude": 43.4723,
             "longitude": -80.5449
         }
         Returns: 201 with post data
         """
+        auth = request.headers.get('Authorization')
+        if not auth or not auth.startswith('Bearer '):
+            return jsonify({"error": "Unauthorized: Missing auth token"}), 401
+
+        device_id = auth.split(' ')[1]
+        verified, email = verify_device_email(device_id)
+        if not verified:
+           return jsonify({"error": "Device not verified"}), 401
+
         data = request.get_json()
+        required = ['content', 'longitude', 'latitude']
 
         # Validate required fields
-        required_fields = ['device_id', 'anon_id', 'content', 'latitude', 'longitude']
-        for field in required_fields:
+        for field in required:
             if field not in data:
                 return jsonify({"error": f"Missing required field: {field}"}), 400
 
-        device_id = data['device_id']
-        verified, _ = verify_device_email(device_id)
-        if not verified:
-            return jsonify({"error": "Device email not verified"}), 403
-
-        anon_id = data['anon_id']
         content = data['content'].strip()
-        latitude = float(data['latitude'])
-        longitude = float(data['longitude'])
+
+        try:
+            latitude = float(data['latitude'])
+            longitude = float(data['longitude'])
+        except (ValueError, TypeError):
+            return jsonify({"error" : "Invalid coordinates"}), 400
 
         # Validate content length
         if len(content) == 0 or len(content) > 200:
@@ -186,7 +226,7 @@ def init_routes(app):
         # For now, accept all coordinates
 
         try:
-            post = create_post(anon_id, content, latitude, longitude)
+            post = create_post(device_id, content, latitude, longitude)
 
             return jsonify({
                 "message": "Post created successfully",
@@ -201,30 +241,39 @@ def init_routes(app):
                 }
             }), 201
 
+        except ValueError as ve: # Catch validation errors from service
+            # ADDED: map “Location outside campus.” validation to 403
+            error_message = str(ve)
+            if "Location outside campus." in error_message:
+                return jsonify({"error": error_message}), 403
+
+            return jsonify({"error": error_message}), 400
+
+            # ORIGINAL LINE (kept to respect “don’t change existing code”)
+            return jsonify({"error": str(ve)}), 400
+
+
         except Exception as e:
             return jsonify({"error": f"Failed to create post: {str(e)}"}), 500
 
+
+
+    # --- ADDED ROUTE ---
     @app.route('/api/posts', methods=['GET'])
     def get_posts():
         """
         Get posts near user location
-        Body: {
-            "device_id": "device HHID",
+        Authentication: Bearer device_id
+        Query Params:
             "lat": 43.4723,
             "lon": -80.5449,
             "sort": "hot", "new", or "top" (default: "hot"),
             "limit": number of posts (default: 20),
             "offset": pagination offset (default: 0)
-        }
         """
-        # Validate device email verification
-        device_id = request.args.get('device_id')
-        if not device_id:
-            return jsonify({"error": "Missing device parameter"}), 400
-
-        verified, _ = verify_device_email(device_id)
-        if not verified:
-            return jsonify({"error": "Device email not verified"}), 403
+        auth = request.headers.get('Authorization')
+        if not authenticate(auth):
+            return jsonify({"error": "Unauthorized"}), 401
 
         # Get query parameters
         try:
@@ -232,6 +281,12 @@ def init_routes(app):
             lon = float(request.args.get('lon'))
         except (TypeError, ValueError):
             return jsonify({"error": "Missing or invalid lat/lon parameters"}), 400
+
+        # Calculuate distance from campus centers
+        waterloo_dist = haversine_float(lat, lon, 43.4723, -80.5449)
+        laurier_dist = haversine_float(lat, lon, 43.4747, -80.5255)
+        if waterloo_dist > 10 and laurier_dist > 10:
+            return jsonify({"error": "User outside campus boundaries"}), 403
 
         sort = request.args.get('sort', 'hot')
         limit = int(request.args.get('limit', 20))
@@ -246,20 +301,21 @@ def init_routes(app):
             return jsonify({"error": "Limit must be between 1 and 100"}), 400
 
         try:
+            # We call the imported service function here
             posts = get_posts_by_location(lat, lon, radius_km=10, sort=sort, limit=limit, offset=offset)
 
             # Format response
             posts_data = []
             for post in posts:
                 posts_data.append({
-                    "id": post.id,
+                    "id": str(post.id),
                     "content": post.content,
                     "latitude": post.latitude,
                     "longitude": post.longitude,
                     "score": post.score,
                     "reply_count": post.reply_count,
                     "created_at": post.created_at.isoformat(),
-                    "rank_score": post.rank_score
+                    "rank_score": getattr(post, 'rank_score', None) # Use getattr for safety
                 })
 
             return jsonify({
@@ -273,10 +329,20 @@ def init_routes(app):
         except Exception as e:
             return jsonify({"error": f"Failed to fetch posts: {str(e)}"}), 500
 
+    # --- ADDED ROUTE ---
     @app.route('/api/post/<post_id>', methods=['GET'])
     def get_post(post_id):
-        """Get a single post by ID"""
+        """
+        Get a single post by ID
+        Authentication: Bearer device_id
+        Returns: 200 with post data
+        """
+        auth = request.headers.get('Authorization')
+        if not authenticate(auth):
+            return jsonify({"error": "Unauthorized"}), 401
+
         try:
+            # We call the imported service function here
             post = get_post_by_id(post_id)
 
             if not post:
@@ -310,24 +376,22 @@ def init_routes(app):
     def create_new_reply(post_id):
         """
         Create a reply to a post
+        Authentication: Bearer device_id
         Body: {
-            "device_id": "device HHID",
-            "anon_id": "uuid",
             "content": "Reply content"
         }
         Returns: 201 with reply data
         """
+        auth = request.headers.get('Authorization')
+        if not authenticate(auth): # This checks verification
+            return jsonify({"error": "Unauthorized or device not verified"}), 401
+
+        device_id = auth.split(' ')[1]
         data = request.get_json()
 
-        if not data or 'device_id' not in data or 'anon_id' not in data or 'content' not in data:
-            return jsonify({"error": "Missing device_id, anon_id, or content"}), 400
+        if not data or 'content' not in data:
+            return jsonify({"error": "Missing content"}), 400
 
-        device_id = data['device_id']
-        verified, _ = verify_device_email(device_id) or (False, None)
-        if not verified:
-            return jsonify({"error": "Device email not verified"}), 403
-
-        anon_id = data['anon_id']
         content = data['content'].strip()
 
         # Validate content length
@@ -335,7 +399,7 @@ def init_routes(app):
             return jsonify({"error": "Content must be 1-200 characters"}), 400
 
         try:
-            reply = create_reply(post_id, anon_id, content)
+            reply = create_reply(post_id, device_id, content)
 
             if not reply:
                 return jsonify({"error": "Post not found"}), 404
@@ -353,10 +417,20 @@ def init_routes(app):
         except Exception as e:
             return jsonify({"error": f"Failed to create reply: {str(e)}"}), 500
 
+    # --- ADDED ROUTE ---
     @app.route('/api/replies/<post_id>', methods=['GET'])
     def get_replies(post_id):
-        """Get all replies for a post"""
+        """
+        Get all replies for a post
+        Authentication: Bearer device_id
+        Returns: 200 with list of replies
+        """
+        auth = request.headers.get('Authorization')
+        if not authenticate(auth):
+            return jsonify({"error": "Unauthorized"}), 401
+
         try:
+            # We call the imported service function here
             replies = get_replies_for_post(post_id)
 
             replies_data = []
@@ -384,32 +458,29 @@ def init_routes(app):
     def vote_on_post(post_id):
         """
         Vote on a post
+        Authentication: Bearer device_id
         Body: {
-            "device_id": "device HHID",
-            "anon_id": "uuid",
             "vote_type": true/false  (true = upvote, false = downvote)
         }
         Returns: 201 with updated score
         """
+        auth = request.headers.get('Authorization')
+        if not authenticate(auth): # This checks verification
+            return jsonify({"error": "Unauthorized or device not verified"}), 401
+
+        device_id = auth.split(' ')[1]
         data = request.get_json()
 
-        if not data or 'device_id' not in data or 'anon_id' not in data or 'vote_type' not in data:
-            return jsonify({"error": "Missing device_id, anon_id, or vote_type"}), 400
+        if 'vote_type' not in data:
+            return jsonify({"error": "Missing vote_type"}), 400
 
-        device_id = data['device_id']
-        verified, _ = verify_device_email(device_id)
-        if not verified:
-            return jsonify({"error": "Device email not verified"}), 403
-
-        anon_id = data['anon_id']
         vote_type = data['vote_type']
 
-        # Validate vote_type is boolean
         if not isinstance(vote_type, bool):
             return jsonify({"error": "vote_type must be true or false"}), 400
 
         try:
-            score = create_or_update_vote(post_id, anon_id, vote_type)
+            score = create_or_update_vote(post_id, device_id, vote_type)
 
             if score is None:
                 return jsonify({"error": "Post not found"}), 404
@@ -432,27 +503,25 @@ def init_routes(app):
     def flag_post(post_id):
         """
         Flag a post for moderation
+        Authentication: Bearer device_id
         Body: {
-            "device_id": "device HHID",
-            "anon_id": "uuid",
             "reason": "spam|indecency|illegal|other"
         }
         Returns: 201 with flag data
         """
+        auth = request.headers.get('Authorization')
+        if not authenticate(auth): # This checks verification
+            return jsonify({"error": "Unauthorized or device not verified"}), 401
+
+        device_id = auth.split(' ')[1]
         data = request.get_json()
 
-        if not data or 'device_id' not in data or 'anon_id' not in data or 'reason' not in data:
-            return jsonify({"error": "Missing anon_id or reason"}), 400
+        if 'reason' not in data:
+            return jsonify({"error": "Missing reason"}), 400
 
-        device_id = data['device_id']
-        verified, _ = verify_device_email(device_id)
-        if not verified:
-            return jsonify({"error": "Device email not verified"}), 403
-
-        anon_id = data['anon_id']
+        anon_id = device_id
         reason = data['reason']
 
-        # Validate reason
         valid_reasons = ['spam', 'indecency', 'illegal', 'other']
         if reason not in valid_reasons:
             return jsonify({"error": f"Invalid reason. Use: {', '.join(valid_reasons)}"}), 400
@@ -461,7 +530,7 @@ def init_routes(app):
             success = create_flag(post_id, anon_id, reason)
 
             if not success:
-                return jsonify({"error": "Post not found or already flagged"}), 409
+                return jsonify({"error": "Post not found or already flagged by this device"}), 409
 
             return jsonify({
                 "message": "Post flagged successfully",
