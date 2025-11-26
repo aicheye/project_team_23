@@ -104,7 +104,7 @@ def seed_test_data():
 
             posts_data = [
                 {
-                    "anon_id": str(user1),
+                    "anon_id": user1,
                     "content": "Anyone know when the DC library closes today?",
                     "latitude": 43.47,
                     "longitude": -80.54,
@@ -112,7 +112,7 @@ def seed_test_data():
                     "created_at": datetime.now(timezone.utc) - timedelta(hours=2)
                 },
                 {
-                    "anon_id": str(user2),
+                    "anon_id": user2,
                     "content": "Just saw a goose chase someone near SLC... stay safe out there",
                     "latitude": 43.47,
                     "longitude": -80.55,
@@ -120,7 +120,7 @@ def seed_test_data():
                     "created_at": datetime.now(timezone.utc) - timedelta(hours=1)
                 },
                 {
-                    "anon_id": str(user3),
+                    "anon_id": user3,
                     "content": "Is the Tim Hortons line always this long?? 😭",
                     "latitude": 43.47,
                     "longitude": -80.53,
@@ -128,7 +128,7 @@ def seed_test_data():
                     "created_at": datetime.now(timezone.utc) - timedelta(minutes=30)
                 },
                 {
-                    "anon_id": str(user1),
+                    "anon_id": user1,
                     "content": "Looking for study partners for CS 246. DM me!",
                     "latitude": 43.47,
                     "longitude": -80.54,
@@ -136,7 +136,7 @@ def seed_test_data():
                     "created_at": datetime.now(timezone.utc) - timedelta(hours=5)
                 },
                 {
-                    "anon_id": str(user2),
+                    "anon_id": user2,
                     "content": "Free pizza in MC 3003 right now!",
                     "latitude": 43.47,
                     "longitude": -80.54,

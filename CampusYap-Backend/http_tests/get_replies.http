@@ -1,1 +1,2 @@
-GET http://localhost:5000/api/replies/01b924d2-bb47-4029-91a3-8a7297c61bda
+GET http://localhost:5000/api/replies/31646a2c824043a1bc137d91df2d2655
+Authorization: Bearer device-uuid-1
