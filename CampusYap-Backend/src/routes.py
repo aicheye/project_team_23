@@ -12,7 +12,7 @@ from .services import (
     create_reply,
     get_replies_for_post,
     create_or_update_vote,
-    create_flag, 
+    create_flag,
     haversine_float
 )
 from .models import db
@@ -222,6 +222,9 @@ def init_routes(app):
         if not (-90 <= latitude <= 90) or not (-180 <= longitude <= 180):
             return jsonify({"error": "Invalid coordinates"}), 400
 
+        # TODO: Validate location within campus radius (Sprint 2)
+        # For now, accept all coordinates
+
         try:
             post = create_post(device_id, content, latitude, longitude)
 
@@ -249,8 +252,10 @@ def init_routes(app):
             # ORIGINAL LINE (kept to respect “don’t change existing code”)
             return jsonify({"error": str(ve)}), 400
 
+
         except Exception as e:
             return jsonify({"error": f"Failed to create post: {str(e)}"}), 500
+
 
 
     # --- ADDED ROUTE ---
