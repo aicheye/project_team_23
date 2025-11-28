@@ -169,7 +169,7 @@ def create_verification_record(device_id: str, email: str) -> str:
     # Upsert behavior: try to find existing by device or email
     verification = None
     if device_id_hash:
-        verification = Verification.session.get(device_id_hash)
+        verification = Verification.query.get(device_id_hash)
     if not verification:
         verification = Verification.query.filter_by(email=email).first()
 
