@@ -44,30 +44,25 @@ Deliver a **functional Android prototype** that supports:
 
 ## 3. Stakeholders and Roles
 
-**Product Owner / Instructor:** d3feng (final approver)
+**Product Owner / Instructor:** d3feng
+- Final approver of features, scope, and deliverables.
+- Resolves conflicts, prioritizes backlog, and ensures MVP goals are met.
 
 **Development Team:**
 
-- **Qinkai**
-  - Implements: backend post model + geolocation filtering
-  - Tests: verification flow
-  - Reviews: Android network integration
-- **Gabriel**
-  - Implements: Android UI (RecyclerView feed, Compose layouts)
-  - Tests: UI interactions and navigation
-  - Reviews: moderation logic
-- **Sean**
-  - Implements: user verification (email + token)
-  - Tests: backend authentication endpoints
-  - Reviews: API request handling in app
-- **Matthew**
-  - Implements: voting and ranking logic
-  - Tests: feed sorting, local caching, and vote handling
-  - Reviews: post/reply endpoints
-- **Olivia**
-  - Implements: moderation logic and admin dashboard (mobile view prototype)
-  - Tests: flagging and auto-hiding content
-  - Reviews: geolocation constraints
+| Team Member | Implements | Tests | Reviews |
+|-------------|------------|-------|--------|
+| Qinkai | Android post detail screen, reply UI, BottomSheet/AlertDialog reply input, backend reply integration | UI and navigation tests for post detail and replies, Espresso tests, edge cases for replies | Pull requests for UI components, backend integration of reply endpoints, Android feed navigation |
+| Gabriel | Android feed UI (RecyclerView/LazyColumn), post creation screen (FAB), new post UI, UI polish, dark mode, Material 3 theming | Espresso UI tests for feed display, pull-to-refresh, post creation, accessibility, dark mode, UI polish | UI-related pull requests, styling consistency, Retrofit API integration with view models |
+| Sean | Backend email verification (POST `/api/verify`, GET `/api/confirm/<token>`), reply endpoints (POST `/api/reply`, GET `/api/replies`), backend integration, CI workflow | Backend unit & integration tests, verification token expiry, error handling, reply creation/fetching, load tests | Backend pull requests (email verification, reply endpoints, authentication), API integration PRs for Android team |
+| Matthew | Voting and ranking logic (backend POST `/api/vote`), feed sorting (Hot/New/Top), pagination, auto-refresh, caching, optimistic UI updates | Voting logic unit tests, feed sorting validation, auto-hide threshold tests, auto-refresh timer logic, backend-app consistency | Backend voting PRs, feed sorting implementation, integration with Android feed UI |
+| Olivia | Post moderation (flag/report backend endpoints, auto-hide logic), moderation UI (long-press report dialog, reason selection), location permission flow, abuse prevention logic | Flagging & auto-hide backend tests, moderation UI tests, location permission scenarios | Pull requests for moderation features, location handling, backend abuse prevention |
+
+**All Team Members**
+- Participate in sprint reviews, backlog refinement, and QA testing.
+- Ensure end-to-end test coverage for critical flows (verification, post/reply, voting, feed display).
+- Contribute to documentation, code comments, and setup guides.
+- Conduct peer code reviews for non-author team members’ PRs before merging.
 
 ## 4. Key Features and Functional Requirements
 
@@ -95,7 +90,7 @@ Deliver a **functional Android prototype** that supports:
 
 ```sql
 CREATE TABLE posts (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  id INTEGER PRIMARY KEY AUTO_INCREMENT,
   anon_id TEXT NOT NULL,
   content TEXT NOT NULL CHECK(length(content) <= 200),
   latitude REAL,
@@ -110,7 +105,7 @@ CREATE TABLE posts (
 
 ```sql
 CREATE TABLE replies (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  id INTEGER PRIMARY KEY AUTO_INCREMENT,
   post_id INTEGER REFERENCES posts(id) ON DELETE CASCADE,
   anon_id TEXT NOT NULL,
   content TEXT NOT NULL CHECK(length(content) <= 200),
@@ -122,10 +117,12 @@ CREATE TABLE replies (
 
 ```sql
 CREATE TABLE verifications (
-  email TEXT PRIMARY KEY,
-  token TEXT,
+  device TEXT PRIMARY KEY,
+  email TEXT NOT NULL UNIQUE,
+  token TEXT NOT NULL,
   verified BOOLEAN DEFAULT 0,
-  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  expires_at TIMESTAMP NOT NULL DEFAULT (CURRENT_TIMESTAMP + INTERVAL 15 MINUTE)
 );
 ```
 

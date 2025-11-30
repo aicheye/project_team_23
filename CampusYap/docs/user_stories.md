@@ -12,9 +12,11 @@ User stories for CampusYap MVP organized across 4 one-week sprints. Each story i
 - 13: 3-5 days (epic, should be split)
 
 **Priority Levels:**
-- P0: Must-have (MVP blocker)
-- P1: Should-have (MVP, can defer if needed)
-- P2: Nice-to-have (post-MVP enhancement)
+- P0: Blocking (MVP blocker, must complete for app to function)
+- P1: Business Critical (core MVP features, essential for user experience)
+- P2: High (important for MVP quality and usability)
+- P3: Medium (valuable enhancements, can defer if needed)
+- P4: Low (nice-to-have, post-MVP features)
 
 ---
 
@@ -102,7 +104,7 @@ User stories for CampusYap MVP organized across 4 one-week sprints. Each story i
 **So that** verified users can create anonymous posts
 
 **Story Points:** 5  
-**Priority:** P0  
+**Priority:** P1  
 **Assignee:** Olivia
 
 **Acceptance Criteria:**
@@ -128,7 +130,7 @@ User stories for CampusYap MVP organized across 4 one-week sprints. Each story i
 **So that** users can view nearby posts
 
 **Story Points:** 5  
-**Priority:** P0  
+**Priority:** P1  
 **Assignee:** Matthew
 
 **Acceptance Criteria:**
@@ -147,7 +149,7 @@ User stories for CampusYap MVP organized across 4 one-week sprints. Each story i
 
 ---
 
-**Sprint 1 Total:** 20 points (slightly over target; can defer US-1.5 pagination)
+**Sprint 1 Total:** 20 points (2× P0 blocking, 2× P1 business critical; can defer pagination features if needed)
 
 ---
 
@@ -212,7 +214,7 @@ User stories for CampusYap MVP organized across 4 one-week sprints. Each story i
 **So that** I can view location-based posts
 
 **Story Points:** 2  
-**Priority:** P0  
+**Priority:** P1  
 **Assignee:** Olivia
 
 **Acceptance Criteria:**
@@ -236,7 +238,7 @@ User stories for CampusYap MVP organized across 4 one-week sprints. Each story i
 **So that** I can browse campus discussions
 
 **Story Points:** 5  
-**Priority:** P0  
+**Priority:** P1  
 **Assignee:** Matthew
 
 **Acceptance Criteria:**
@@ -262,7 +264,7 @@ User stories for CampusYap MVP organized across 4 one-week sprints. Each story i
 **So that** I can read the full conversation
 
 **Story Points:** 3  
-**Priority:** P1  
+**Priority:** P2  
 **Assignee:** Gabriel
 
 **Acceptance Criteria:**
@@ -284,7 +286,7 @@ User stories for CampusYap MVP organized across 4 one-week sprints. Each story i
 **So that** the app can switch between Hot/New/Top efficiently
 
 **Story Points:** 3  
-**Priority:** P1  
+**Priority:** P2  
 **Assignee:** Qinkai
 
 **Acceptance Criteria:**
@@ -301,7 +303,7 @@ User stories for CampusYap MVP organized across 4 one-week sprints. Each story i
 
 ---
 
-**Sprint 2 Total:** 20 points (US-2.6 is P1 and can be deferred)
+**Sprint 2 Total:** 20 points (2× P0 blocking, 2× P1 business critical, 2× P2 high; can defer sorting/detail view if needed)
 
 ---
 
@@ -316,7 +318,7 @@ User stories for CampusYap MVP organized across 4 one-week sprints. Each story i
 **So that** users can upvote and downvote posts
 
 **Story Points:** 5  
-**Priority:** P0  
+**Priority:** P1  
 **Assignee:** Matthew
 
 **Acceptance Criteria:**
@@ -342,7 +344,7 @@ User stories for CampusYap MVP organized across 4 one-week sprints. Each story i
 **So that** I can influence content ranking
 
 **Story Points:** 3  
-**Priority:** P0  
+**Priority:** P1  
 **Assignee:** Olivia
 
 **Acceptance Criteria:**
@@ -367,7 +369,7 @@ User stories for CampusYap MVP organized across 4 one-week sprints. Each story i
 **So that** I can share thoughts with nearby users
 
 **Story Points:** 5  
-**Priority:** P0  
+**Priority:** P1  
 **Assignee:** Gabriel
 
 **Acceptance Criteria:**
@@ -392,7 +394,7 @@ User stories for CampusYap MVP organized across 4 one-week sprints. Each story i
 **So that** users can respond to posts
 
 **Story Points:** 3  
-**Priority:** P1  
+**Priority:** P2  
 **Assignee:** Sean
 
 **Acceptance Criteria:**
@@ -417,7 +419,7 @@ User stories for CampusYap MVP organized across 4 one-week sprints. Each story i
 **So that** I can participate in discussions
 
 **Story Points:** 3  
-**Priority:** P1  
+**Priority:** P2  
 **Assignee:** Gabriel
 
 **Acceptance Criteria:**
@@ -439,7 +441,7 @@ User stories for CampusYap MVP organized across 4 one-week sprints. Each story i
 **So that** we reduce spam and align with product constraints
 
 **Story Points:** 3  
-**Priority:** P0  
+**Priority:** P2  
 **Assignee:** Qinkai
 
 **Acceptance Criteria:**
@@ -454,7 +456,39 @@ User stories for CampusYap MVP organized across 4 one-week sprints. Each story i
 
 ---
 
-**Sprint 3 Total:** 22 points (US-3.6 is P0 to meet moderation goals)
+### US-3.7: Implement Session and Refresh Tokens
+**As a** backend developer  
+**I want** to implement JWT-based authentication with session and refresh tokens  
+**So that** API requests are secure and we eliminate the current insecure client-side UUID approach
+
+**Story Points:** 5  
+**Priority:** P1  
+**Assignee:** Sean
+
+**Acceptance Criteria:**
+- [ ] Replace current UUID-based auth with JWT tokens
+- [ ] POST `/api/confirm/<token>` returns both access token (15 min expiry) and refresh token (7 day expiry)
+- [ ] Access token contains claims: anon_id, email_hash, exp, iat
+- [ ] All authenticated endpoints (POST `/api/post`, `/api/vote`, `/api/reply`, `/api/flag`) require valid access token in Authorization header
+- [ ] POST `/api/refresh` endpoint accepts refresh token and returns new access token
+- [ ] Refresh tokens stored in database with revocation support
+- [ ] Invalid/expired tokens return 401 Unauthorized with appropriate error message
+- [ ] Token verification middleware extracts anon_id from JWT claims
+- [ ] Unit tests for token generation, validation, expiry, and refresh flow
+- [ ] Documentation updated with authentication flow and header format
+
+**Technical Notes:**
+- Use PyJWT library for token generation and validation
+- Store JWT secret in environment variable (JWT_SECRET_KEY)
+- Use HS256 algorithm for signing
+- Refresh token: store hashed version in DB with user mapping
+- Authorization header format: `Bearer <access_token>`
+- On refresh, optionally rotate refresh token for enhanced security
+- Consider adding jti (JWT ID) claim for token revocation tracking
+
+---
+
+**Sprint 3 Total:** 27 points (4× P1 business critical for core interactions and security, 2× P2 high for replies and rate limiting)
 
 ---
 
@@ -469,7 +503,7 @@ User stories for CampusYap MVP organized across 4 one-week sprints. Each story i
 **So that** users can report inappropriate content
 
 **Story Points:** 3  
-**Priority:** P1  
+**Priority:** P2  
 **Assignee:** Olivia
 
 **Acceptance Criteria:**
@@ -492,7 +526,7 @@ User stories for CampusYap MVP organized across 4 one-week sprints. Each story i
 **So that** harmful content can be removed
 
 **Story Points:** 2  
-**Priority:** P1  
+**Priority:** P2  
 **Assignee:** Gabriel
 
 **Acceptance Criteria:**
@@ -514,7 +548,7 @@ User stories for CampusYap MVP organized across 4 one-week sprints. Each story i
 **So that** I can customize my feed view
 
 **Story Points:** 3  
-**Priority:** P1  
+**Priority:** P2  
 **Assignee:** Matthew
 
 **Acceptance Criteria:**
@@ -537,7 +571,7 @@ User stories for CampusYap MVP organized across 4 one-week sprints. Each story i
 **So that** I see new posts without manual refresh
 
 **Story Points:** 2  
-**Priority:** P2  
+**Priority:** P3  
 **Assignee:** Matthew
 
 **Acceptance Criteria:**
@@ -559,7 +593,7 @@ User stories for CampusYap MVP organized across 4 one-week sprints. Each story i
 **So that** the app is stable and reliable
 
 **Story Points:** 5  
-**Priority:** P0  
+**Priority:** P1  
 **Assignee:** All team members
 
 **Acceptance Criteria:**
@@ -583,7 +617,7 @@ User stories for CampusYap MVP organized across 4 one-week sprints. Each story i
 **So that** the app is pleasant to use
 
 **Story Points:** 3  
-**Priority:** P1  
+**Priority:** P2  
 **Assignee:** Gabriel
 
 **Acceptance Criteria:**
@@ -607,7 +641,7 @@ User stories for CampusYap MVP organized across 4 one-week sprints. Each story i
 **So that** others can run and extend the project
 
 **Story Points:** 2  
-**Priority:** P0  
+**Priority:** P1  
 **Assignee:** Sean
 
 **Acceptance Criteria:**
@@ -631,7 +665,7 @@ User stories for CampusYap MVP organized across 4 one-week sprints. Each story i
 **So that** the feed remains responsive under expected load
 
 **Story Points:** 3  
-**Priority:** P1  
+**Priority:** P2  
 **Assignee:** Qinkai
 
 **Acceptance Criteria:**
@@ -646,7 +680,7 @@ User stories for CampusYap MVP organized across 4 one-week sprints. Each story i
 
 ---
 
-**Sprint 4 Total:** 23 points (can defer P1 items: US-4.3, US-4.6, US-4.8 to reach target capacity)
+**Sprint 4 Total:** 23 points (2× P1 for testing/docs, 4× P2 for moderation/polish, 1× P3 for auto-refresh; can defer P2/P3 items)
 
 ---
 
@@ -654,37 +688,37 @@ User stories for CampusYap MVP organized across 4 one-week sprints. Each story i
 
 ### US-5.1: Direct Messaging
 **Story Points:** 8  
-**Priority:** P2  
+**Priority:** P3  
 Anonymous 1-to-1 messaging between users
 
 ### US-5.2: Image/Video Attachments
 **Story Points:** 13  
-**Priority:** P2  
+**Priority:** P3  
 Allow media uploads with posts
 
 ### US-5.3: Trending Topics/Hashtags
 **Story Points:** 8  
-**Priority:** P2  
+**Priority:** P4  
 Detect and display popular topics
 
 ### US-5.4: Push Notifications
 **Story Points:** 8  
-**Priority:** P2  
+**Priority:** P3  
 Notify users of replies to their posts
 
 ### US-5.5: Admin Dashboard
 **Story Points:** 13  
-**Priority:** P2  
+**Priority:** P3  
 Web interface for moderators to review flags
 
 ### US-5.6: User Profile (Anonymous Stats)
 **Story Points:** 5  
-**Priority:** P2  
+**Priority:** P4  
 Show user's post count, karma (without de-anonymizing)
 
 ### US-5.7: Multi-Campus Support
 **Story Points:** 8  
-**Priority:** P2  
+**Priority:** P4  
 Expand to other universities
 
 ---
@@ -695,9 +729,9 @@ Expand to other universities
 |--------|-------|--------|---------|
 | Sprint 1 | Backend Foundation | 20 | 5 stories (US-1.1 to US-1.5) |
 | Sprint 2 | Android UI & Feed | 20 | 6 stories (US-2.1 to US-2.6) |
-| Sprint 3 | Interactions (Vote, Post, Reply) | 22 | 6 stories (US-3.1 to US-3.6) |
+| Sprint 3 | Interactions (Vote, Post, Reply) | 27 | 7 stories (US-3.1 to US-3.7) |
 | Sprint 4 | Moderation & Testing | 23 | 8 stories (US-4.1 to US-4.8) |
-| **Total** | **MVP Complete** | **85** | **26 stories** |
+| **Total** | **MVP Complete** | **90** | **27 stories** |
 
 **Notes:**
 - Slightly over typical capacity (60-65 points for 5-person team)
@@ -747,7 +781,7 @@ A story is considered "Done" when:
 | Location API quota exceeded | High | Use mock locations in development; cache results |
 | Backend deployment delays | Medium | Focus on local testing; deploy in Sprint 4 if time |
 | Team member unavailable | Medium | Pair programming; cross-train on features |
-| Scope creep | High | Strict adherence to MVP; defer P2 stories |
+| Scope creep | High | Strict adherence to MVP; defer P2+ stories; focus on P0-P1 first |
 | Android compatibility issues | Medium | Test on multiple API levels (26+); use emulators |
 
 ---

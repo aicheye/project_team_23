@@ -1,0 +1,7 @@
+POST http://localhost:5000/api/verify
+Content-Type: application/json
+
+{
+  "email": "sean.yang@uwaterloo.ca",
+  "device_id": "abcde"
+}

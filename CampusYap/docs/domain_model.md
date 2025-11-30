@@ -11,7 +11,8 @@ This document describes the domain entities, attributes, relationships, and busi
 Represents email verification records for campus users.
 
 **Attributes:**
-- `email` (TEXT, PRIMARY KEY) — Campus email address (uwaterloo.ca or mylaurier.ca)
+- `device` (TEXT, PRIMARY KEY) — Unique device identifier (UUID)
+- `email` (TEXT) — Campus email address (uwaterloo.ca or mylaurier.ca)
 - `token` (TEXT) — 6-digit verification code (hashed)
 - `verified` (BOOLEAN) — Verification status (default: false)
 - `created_at` (TIMESTAMP) — Token generation timestamp
