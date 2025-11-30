@@ -488,9 +488,6 @@ def init_routes(app):
 
             post = get_post_by_id(post_id)
 
-            if score == post.score:
-                return jsonify({"error": "Cannot vote twice without changing"}), 409
-
             if score <= -5:
                 post.hidden = 1
 

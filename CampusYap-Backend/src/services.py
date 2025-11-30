@@ -379,7 +379,6 @@ def create_or_update_vote(post_id, anon_id, vote_type):
     except (ValueError, TypeError):
         return None
 
-    post_id = uuid.UUID(post_uuid)
     post = Post.query.get(post_uuid)
     if not post:
         return None
