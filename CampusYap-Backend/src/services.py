@@ -7,6 +7,8 @@ import secrets
 from flask import current_app
 import mailtrap
 
+import uuid
+
 # ============================================================================
 # CAMPUS COORDINATES
 # ============================================================================
@@ -354,15 +356,22 @@ def create_or_update_vote(post_id, anon_id, vote_type):
     vote_type: True (upvote) or False (downvote)
     Returns: Updated post score
     """
-    # TODO: Sprint 3 - US-3.1 (Voting Backend)
-    post = Post.query.get(post_id)
+    try:
+        post_uuid = uuid.UUID(post_id) if isinstance(post_id, str) else post_id
+    except (ValueError, TypeError):
+        return None
+
+    post_id = uuid.UUID(post_uuid)
+    post = Post.query.get(post_uuid)
     if not post:
         return None
 
     anon_id_hash = _sha256_hash(anon_id)
+    print(post_id)
+    print(anon_id_hash)
 
     # Check if vote exists
-    vote = Vote.query.filter_by(post_id=post_id, anon_id=anon_id_hash).first()
+    vote = Vote.query.filter_by(post_id=post_uuid, anon_id=anon_id_hash).first()
 
     if vote:
         # Update existing vote

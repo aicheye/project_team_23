@@ -140,7 +140,7 @@ class Vote(db.Model):
 
     id = db.Column(db.Uuid, primary_key=True, default=uuid.uuid4, nullable=False)
     post_id = db.Column(db.Uuid, db.ForeignKey('posts.id', ondelete='CASCADE'), nullable=False)
-    anon_id = db.Column(db.Uuid, nullable=False)
+    anon_id = db.Column(db.String(128), nullable=False)
     vote_type = db.Column(db.Boolean, nullable=False)
     created_at = db.Column(db.DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False)
 
