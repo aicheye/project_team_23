@@ -374,7 +374,6 @@ def create_or_update_vote(post_id, anon_id, vote_type):
     vote_type: True (upvote) or False (downvote)
     Returns: Updated post score
     """
-    # Normalize post id
     try:
         post_uuid = uuid.UUID(post_id) if isinstance(post_id, str) else post_id
     except (ValueError, TypeError):
@@ -385,6 +384,8 @@ def create_or_update_vote(post_id, anon_id, vote_type):
         return None
 
     anon_id_hash = _sha256_hash(anon_id)
+    print(post_id)
+    print(anon_id_hash)
 
     # Check if vote exists
     vote = Vote.query.filter_by(post_id=post_uuid, anon_id=anon_id_hash).first()

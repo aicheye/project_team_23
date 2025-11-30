@@ -474,16 +474,22 @@ def init_routes(app):
         if 'vote_type' not in data:
             return jsonify({"error": "Missing vote_type"}), 400
 
+        anon_id = device_id
         vote_type = data['vote_type']
 
         if not isinstance(vote_type, bool):
             return jsonify({"error": "vote_type must be true or false"}), 400
 
         try:
-            score = create_or_update_vote(post_id, device_id, vote_type)
+            score = create_or_update_vote(post_id, anon_id, vote_type)
 
             if score is None:
                 return jsonify({"error": "Post not found"}), 404
+
+            post = get_post_by_id(post_id)
+
+            if score <= -5:
+                post.hidden = 1
 
             return jsonify({
                 "message": "Vote recorded",
