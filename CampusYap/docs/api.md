@@ -432,7 +432,7 @@ Following the same procedure the POST endpoint, verify your device before testin
 ```bash
 # Create post 1 (will be older)
 curl -X POST http://localhost:5000/api/post \
-  -H "Authorization: Bearer test-device-123" \
+  -H "Authorization: Bearer test-123" \
   -H "Content-Type: application/json" \
   -d '{
     "content": "First post - older",
@@ -443,7 +443,7 @@ curl -X POST http://localhost:5000/api/post \
 # Wait a few seconds, then create post 2
 sleep 3
 curl -X POST http://localhost:5000/api/post \
-  -H "Authorization: Bearer test-device-123" \
+  -H "Authorization: Bearer test-123" \
   -H "Content-Type: application/json" \
   -d '{
     "content": "Second post - newer",
@@ -454,7 +454,7 @@ curl -X POST http://localhost:5000/api/post \
 # Now vote on posts to test "top" sorting
 # Upvote post 1 (get post_id from create response)
 curl -X POST http://localhost:5000/api/vote/POST_ID_1 \
-  -H "Authorization: Bearer test-device-123" \
+  -H "Authorization: Bearer test-123" \
   -H "Content-Type: application/json" \
   -d '{"vote_type": true}'
 
@@ -467,31 +467,31 @@ curl -X POST http://localhost:5000/api/vote/POST_ID_1 \
 
 #### 1. Test Default (Hot) Sorting
 ```bash
-curl -H "Authorization: Bearer test-device-123" \
+curl -H "Authorization: Bearer test-123" \
 "http://localhost:5000/api/posts?lat=43.4723&lon=-80.5449"
 ```
 
 #### 2. Test Hot Sorting (Explicit)
 ```bash
-curl -H "Authorization: Bearer test-device-123" \
+curl -H "Authorization: Bearer test-123" \
   "http://localhost:5000/api/posts?lat=43.4723&lon=-80.5449&sort=hot"
 ```
 
 #### 3. Test New Sorting
 ```bash
-curl -H "Authorization: Bearer test-device-123" \
+curl -H "Authorization: Bearer test-123" \
   "http://localhost:5000/api/posts?lat=43.4723&lon=-80.5449&sort=top"
 ```
 
 #### 4. Test Top Sorting
 ```bash
-curl -H "Authorization: Bearer test-device-123" \
+curl -H "Authorization: Bearer test-123" \
   "http://localhost:5000/api/posts?lat=43.4723&lon=-80.5449&sort=top"
 ```
 
 #### 5. Test Invalid Sorting
 ```bash
-curl -H "Authorization: Bearer test-device-123" \
+curl -H "Authorization: Bearer test-123" \
   "http://localhost:5000/api/posts?lat=43.4723&lon=-80.5449&sort=invalid"
 ```
 

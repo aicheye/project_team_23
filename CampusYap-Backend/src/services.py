@@ -1,10 +1,12 @@
 from .models import db, Verification, Post, Reply, Vote, Flag
 from datetime import datetime, timezone, timedelta
+from flask import current_app
 from sqlalchemy import func, desc
 from math import radians, cos, sin, asin, sqrt, atan2
 import hashlib
+import uuid
 import secrets
-from flask import current_app
+
 import mailtrap
 import uuid
 
@@ -76,25 +78,36 @@ def _is_in_geofence(latitude, longitude):
             return True
     return False
 
-def _check_rate_limit(anon_id_hash, max_posts=10, window_hours=1):
+def _check_rate_limit(anon_id_hash, model_class, max_count=10, window_hours=1):
     """
-    check_rate_limit()
-    Checks if a user has exceeded their post rate limit.
-
-    arguments:
-    anon_id_hash: hashed anonymous id
-    max_posts = maximum posts allowed, default is 10
-    window_hours = time window in hours, default is 1hr
-
-    returns: True/False depending on the time limit
+    Universal rate limit checker.
+    
+    Args:
+        anon_id_hash: Hashed anonymous user ID
+        model_class: The model to check (Post or Reply)
+        max_count: Maximum allowed items
+        window_hours: Time window in hours
+    
+    Returns:
+        True if under limit, False if exceeded
     """
     cutoff_time = datetime.now(timezone.utc) - timedelta(hours=window_hours)
-    recent_posts = Post.query.filter(
-        Post.anon_id == anon_id_hash,
-        Post.created_at >= cutoff_time
-    ).count()
+    
+    recent_count = db.session.execute(
+        db.select(func.count()).select_from(model_class).filter(
+            model_class.anon_id == anon_id_hash,
+            model_class.created_at >= cutoff_time
+        )
+    ).scalar()
+    
+    return recent_count < max_count
 
-    return recent_posts < max_posts
+class RateLimitExceeded(Exception):
+    """Exception raised when rate limit is exceeded"""
+    def __init__(self, message, retry_after):
+        self.message = message
+        self.retry_after = retry_after
+        super().__init__(self.message)
 
 # ============================================================================
 # VERIFICATION SERVICES
@@ -110,7 +123,7 @@ def haversine_float(lat1, lon1, lat2, lon2):
     return R * 2 * atan2(sqrt(h), sqrt(1 - h))
 
 # ============================================================================
-# VERIFICATION SERVICES
+# MORE VERIFICATION SERVICES
 # ============================================================================
 
 def send_verification_email(email: str, token: str) -> None:
@@ -215,7 +228,7 @@ def confirm_token(token_plain: str) -> tuple[bool, str] :
 def verify_device_email(device_id: str):
     """Check if the device has a verified email."""
     device_id_hash = _sha256_hash(device_id)
-    verification = Verification.query.get(device_id_hash)
+    verification = db.session.get(Verification, device_id_hash)
     if not verification or not verification.verified:
         return False, None
     return True, verification.email
@@ -253,8 +266,8 @@ def create_post(anon_id, content, latitude, longitude):
     if not _is_in_geofence(latitude, longitude):
         raise ValueError("Location outside campus.")
 
-    if not _check_rate_limit(anon_id_hash):
-        raise ValueError("Too many posts. You can post a maximum of 10 times per hour.")
+    if not _check_rate_limit(anon_id_hash, Post, max_count=10):
+        raise RateLimitExceeded("Rate limit exceeded. Maximum 10 posts per hour.", retry_after=3600)
 
     post = Post(
         anon_id=anon_id_hash,
@@ -336,10 +349,19 @@ def create_reply(post_id, anon_id, content):
         post_uuid = uuid.UUID(post_id) if isinstance(post_id, str) else post_id
     except (ValueError, TypeError):
         return None
-
-    post = Post.query.get(post_uuid)
+    
+    # Use SQLAlchemy 2.0 style (fixes deprecation warnings)
+    post = db.session.execute(
+        db.select(Post).filter_by(id=post_uuid)
+    ).scalar_one_or_none()
     if not post:
         return None
+    
+    anon_id_hash = _sha256_hash(anon_id)
+    
+    # Universal rate limit checker
+    if not _check_rate_limit(anon_id_hash, Reply, max_count=20):
+        raise RateLimitExceeded("Rate limit exceeded. Maximum 20 replies per hour.", retry_after=3600)
 
     anon_id_hash = _sha256_hash(anon_id)
 
@@ -351,9 +373,7 @@ def create_reply(post_id, anon_id, content):
 
     db.session.add(reply)
     db.session.commit()
-
     return reply
-
 
 def get_replies_for_post(post_id):
     """Get all replies for a post"""
@@ -361,8 +381,10 @@ def get_replies_for_post(post_id):
         post_uuid = uuid.UUID(post_id) if isinstance(post_id, str) else post_id
     except (ValueError, TypeError):
         return []
-    return Reply.query.filter_by(post_id=post_uuid).order_by(Reply.created_at.asc()).all()
-
+    
+    return db.session.execute(
+        db.select(Reply).filter_by(post_id=post_uuid).order_by(Reply.created_at.asc())
+    ).scalars().all()
 
 # ============================================================================
 # VOTE SERVICES

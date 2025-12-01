@@ -2,6 +2,7 @@ from flask import request, jsonify, current_app
 from sqlalchemy import text
 from .services import (
     authenticate,
+    RateLimitExceeded,
     create_verification_record,
     send_verification_email,
     confirm_token,
@@ -251,8 +252,10 @@ def init_routes(app):
 
             # ORIGINAL LINE (kept to respect “don’t change existing code”)
             return jsonify({"error": str(ve)}), 400
-
-
+        except RateLimitExceeded as rle:
+            response = jsonify({"error": rle.message})
+            response.headers['Retry-After'] = str(rle.retry_after)
+            return response, 429
         except Exception as e:
             return jsonify({"error": f"Failed to create post: {str(e)}"}), 500
 
@@ -413,7 +416,10 @@ def init_routes(app):
                     "created_at": reply.created_at.isoformat()
                 }
             }), 201
-
+        except RateLimitExceeded as rle:
+            response = jsonify({"error": rle.message})
+            response.headers['Retry-After'] = str(rle.retry_after)
+            return response, 429
         except Exception as e:
             return jsonify({"error": f"Failed to create reply: {str(e)}"}), 500
 
