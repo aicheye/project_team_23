@@ -101,8 +101,6 @@ def _check_rate_limit(anon_id_hash, model_class, max_count=10, window_hours=1):
     
     return recent_count < max_count
 
-    return recent_posts < max_posts
-
 class RateLimitExceeded(Exception):
     """Exception raised when rate limit is exceeded"""
     def __init__(self, message, retry_after):
