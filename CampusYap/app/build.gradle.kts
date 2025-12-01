@@ -5,11 +5,11 @@ plugins {
 }
 
 android {
-    namespace = "com.example.campusyap"
+    namespace = "com.campusyap"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.example.campusyap"
+        applicationId = "com.campusyap"
         minSdk = 26
         targetSdk = 36
         versionCode = 1
