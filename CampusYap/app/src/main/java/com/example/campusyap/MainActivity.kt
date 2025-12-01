@@ -4,25 +4,18 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBox
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
+import androidx.compose.material3.*
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.tooling.preview.PreviewScreenSizes
+import androidx.compose.ui.unit.LayoutDirection
+import com.example.campusyap.ui.feed.FeedScreen
 import com.example.campusyap.ui.theme.CampusYapTheme
 
 class MainActivity : ComponentActivity() {
@@ -37,58 +30,54 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-@PreviewScreenSizes
 @Composable
 fun CampusYapApp() {
-    var currentDestination by rememberSaveable { mutableStateOf(AppDestinations.HOME) }
+    var currentDestination by remember { mutableStateOf(AppDestinations.HOME) }
 
     NavigationSuiteScaffold(
         navigationSuiteItems = {
-            AppDestinations.entries.forEach {
+            AppDestinations.entries.forEach { destination ->
                 item(
                     icon = {
-                        Icon(
-                            it.icon,
-                            contentDescription = it.label
-                        )
+                        Icon(destination.icon, contentDescription = destination.label)
                     },
-                    label = { Text(it.label) },
-                    selected = it == currentDestination,
-                    onClick = { currentDestination = it }
+                    label = { Text(destination.label) },
+                    selected = destination == currentDestination,
+                    onClick = { currentDestination = destination }
                 )
             }
         }
     ) {
-        Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-            Greeting(
-                name = "Android",
-                modifier = Modifier.padding(innerPadding)
-            )
+        Scaffold(modifier = Modifier.fillMaxSize()) { padding ->
+            // Remove top padding so the FeedScreen content can extend to the top of the window.
+            // Keep start/end and bottom padding to avoid overlapping navigation bars.
+            val start = padding.calculateStartPadding(LayoutDirection.Ltr)
+            val end = padding.calculateEndPadding(LayoutDirection.Ltr)
+            val bottom = padding.calculateBottomPadding()
+
+            when (currentDestination) {
+                AppDestinations.HOME -> FeedScreen(
+                    modifier = Modifier.padding(start = start, end = end, bottom = bottom),
+                    scaffoldPadding = padding
+                )
+                AppDestinations.FAVORITES -> Text(
+                    text = "Favorites",
+                    modifier = Modifier.padding(padding)
+                )
+                AppDestinations.PROFILE -> Text(
+                    text = "Profile",
+                    modifier = Modifier.padding(padding)
+                )
+            }
         }
     }
 }
 
 enum class AppDestinations(
     val label: String,
-    val icon: ImageVector,
+    val icon: ImageVector
 ) {
     HOME("Home", Icons.Default.Home),
     FAVORITES("Favorites", Icons.Default.Favorite),
     PROFILE("Profile", Icons.Default.AccountBox),
-}
-
-@Composable
-fun Greeting(name: String, modifier: Modifier = Modifier) {
-    Text(
-        text = "Hello $name!",
-        modifier = modifier
-    )
-}
-
-@Preview(showBackground = true)
-@Composable
-fun GreetingPreview() {
-    CampusYapTheme {
-        Greeting("Android")
-    }
 }

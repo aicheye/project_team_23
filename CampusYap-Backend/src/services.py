@@ -8,6 +8,7 @@ import uuid
 import secrets
 
 import mailtrap
+import uuid
 
 # ============================================================================
 # CAMPUS COORDINATES
@@ -269,7 +270,7 @@ def create_post(anon_id, content, latitude, longitude):
         raise RateLimitExceeded("Rate limit exceeded. Maximum 10 posts per hour.", retry_after=3600)
 
     post = Post(
-        anon_id=_sha256_hash(anon_id),
+        anon_id=anon_id_hash,
         content=content,
         latitude=round(latitude, 2),  # Privacy: round to 2 decimals
         longitude=round(longitude, 2),
@@ -323,7 +324,15 @@ def get_posts_by_location(user_lat, user_lon, radius_km=10, sort='hot', limit=20
 
 def get_post_by_id(post_id):
     """Get post by ID"""
-    return db.session.get(Post, post_id)
+    # Accept either uuid.UUID or hex string; convert hex string to UUID to satisfy db.Uuid columns
+    try:
+        if isinstance(post_id, str):
+            post_uuid = uuid.UUID(post_id)
+        else:
+            post_uuid = post_id
+    except (ValueError, TypeError):
+        return None
+    return Post.query.get(post_uuid)
 
 
 # ============================================================================
@@ -331,8 +340,11 @@ def get_post_by_id(post_id):
 # ============================================================================
 
 def create_reply(post_id, anon_id, content):
-    """Create a reply to a post"""
-    # Handle UUID conversion
+    """
+    Create a reply to a post
+    Returns: Reply object or None if post doesn't exist
+    """
+    # Normalize post_id to UUID
     try:
         post_uuid = uuid.UUID(post_id) if isinstance(post_id, str) else post_id
     except (ValueError, TypeError):
@@ -350,6 +362,8 @@ def create_reply(post_id, anon_id, content):
     # Universal rate limit checker
     if not _check_rate_limit(anon_id_hash, Reply, max_count=20):
         raise RateLimitExceeded("Rate limit exceeded. Maximum 20 replies per hour.", retry_after=3600)
+
+    anon_id_hash = _sha256_hash(anon_id)
 
     reply = Reply(
         post_id=post_uuid,
@@ -382,15 +396,21 @@ def create_or_update_vote(post_id, anon_id, vote_type):
     vote_type: True (upvote) or False (downvote)
     Returns: Updated post score
     """
-    # TODO: Sprint 3 - US-3.1 (Voting Backend)
-    post = db.session.get(Post, post_id)
+    try:
+        post_uuid = uuid.UUID(post_id) if isinstance(post_id, str) else post_id
+    except (ValueError, TypeError):
+        return None
+
+    post = Post.query.get(post_uuid)
     if not post:
         return None
 
     anon_id_hash = _sha256_hash(anon_id)
+    print(post_id)
+    print(anon_id_hash)
 
     # Check if vote exists
-    vote = Vote.query.filter_by(post_id=post_id, anon_id=anon_id_hash).first()
+    vote = Vote.query.filter_by(post_id=post_uuid, anon_id=anon_id_hash).first()
 
     if vote:
         # Update existing vote
@@ -409,7 +429,7 @@ def create_or_update_vote(post_id, anon_id, vote_type):
     else:
         # Create new vote
         vote = Vote(
-            post_id=post_id,
+            post_id=post_uuid,
             anon_id=anon_id_hash,
             vote_type=vote_type
         )
@@ -429,6 +449,7 @@ def create_or_update_vote(post_id, anon_id, vote_type):
     return post.score
 
 
+
 # ============================================================================
 # FLAG SERVICES
 # ============================================================================
@@ -438,21 +459,26 @@ def create_flag(post_id, anon_id, reason):
     Flag a post for moderation
     Returns: True if successful, False if already flagged
     """
-    # TODO: Sprint 4 - US-4.1 (Flag/Report Backend)
-    post = db.session.get(Post, post_id)
+    # Normalize post id
+    try:
+        post_uuid = uuid.UUID(post_id) if isinstance(post_id, str) else post_id
+    except (ValueError, TypeError):
+        return False
+
+    post = Post.query.get(post_uuid)
     if not post:
         return False
 
     anon_id_hash = _sha256_hash(anon_id)
 
     # Check if already flagged
-    existing_flag = Flag.query.filter_by(post_id=post_id, anon_id=anon_id_hash).first()
+    existing_flag = Flag.query.filter_by(post_id=post_uuid, anon_id=anon_id_hash).first()
     if existing_flag:
         return False
 
     # Create flag
     flag = Flag(
-        post_id=post_id,
+        post_id=post_uuid,
         anon_id=anon_id_hash,
         reason=reason
     )

@@ -17,3 +17,10 @@ class Config:
     MAILTRAP_API_KEY = os.environ.get('MAILTRAP_API_KEY') or ''
     MAILTRAP_SANDBOX = False
     MAIL_FROM = 'no-reply@campusyap.com'
+
+class DevelopmentConfig(Config):
+    DEBUG = True
+
+class ProductionConfig(Config):
+    DEBUG = False
+    SQLALCHEMY_ECHO = False
