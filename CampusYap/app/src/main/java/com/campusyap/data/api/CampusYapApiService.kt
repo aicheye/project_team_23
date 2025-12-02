@@ -4,6 +4,8 @@ import com.campusyap.data.model.ConfirmResponse
 import com.campusyap.data.model.VerifyRequest
 import com.campusyap.data.model.VerifyResponse
 import com.campusyap.data.model.PostsResponse
+import com.campusyap.data.model.PostResponse
+import com.campusyap.data.model.RepliesResponse
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.GET
@@ -36,4 +38,19 @@ interface CampusYapApiService {
         @Query("lat") lat: Double,
         @Query("lon") lon: Double
     ): Response<PostsResponse>
+
+    // Fetch a single post by ID
+    @GET("/api/post/{post_id}")
+    suspend fun getPost(
+        @Path("post_id") postId: String,
+        @Header("Authorization") authorization: String
+    ): Response<PostResponse> // You’ll need a PostResponse data class
+
+    // Fetch all replies for a post
+    @GET("/api/replies/{post_id}")
+    suspend fun getReplies(
+        @Path("post_id") postId: String,
+        @Header("Authorization") authorization: String
+    ): Response<RepliesResponse> // You’ll need a RepliesResponse data class
+
 }

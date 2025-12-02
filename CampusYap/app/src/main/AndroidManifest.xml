@@ -17,6 +17,7 @@
         android:theme="@style/Theme.CampusYap"
         android:networkSecurityConfig="@xml/network_security_config">
 
+
         <!-- Verification Activity - Launcher -->
         <activity
             android:name=".ui.verification.VerificationActivity"
@@ -34,6 +35,8 @@
             android:exported="false"
             android:theme="@style/Theme.CampusYap">
         </activity>
+        <activity android:name=".ui.postdetail.PostDetailActivity" />
+
     </application>
 
 </manifest>

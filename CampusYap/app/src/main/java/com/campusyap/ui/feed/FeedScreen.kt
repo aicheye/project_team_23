@@ -1,5 +1,8 @@
 package com.campusyap.ui.feed
 
+import android.content.Intent
+import android.util.Log
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -10,21 +13,21 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults.Indicator
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.ui.tooling.preview.Preview
+import com.campusyap.ui.postdetail.PostDetailActivity
+import androidx.activity.ComponentActivity
 
-import android.util.Log
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 @Preview
 fun FeedScreen(
     modifier: Modifier = Modifier,
-    // accept the scaffold padding so we can add the navigation bar bottom padding to the
-    // LazyColumn contentPadding (prevents the list from being cut off by nav bars)
     scaffoldPadding: PaddingValues = PaddingValues(),
     feedViewModel: FeedViewModel = viewModel()
 ) {
@@ -37,8 +40,6 @@ fun FeedScreen(
         feedViewModel.refreshPosts()
     }
 
-    // Make the root Box fill the full size without top padding so content can reach the
-    // top of the screen. Apply padding only horizontally inside the pull-to-refresh box.
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -56,8 +57,6 @@ fun FeedScreen(
                     state = pullRefreshState
                 )
             },
-            // Use the incoming modifier so scaffold padding (start/end/bottom) is preserved,
-            // then add horizontal padding for visual spacing.
             modifier = modifier
                 .fillMaxSize()
                 .padding(horizontal = 8.dp)
@@ -65,22 +64,18 @@ fun FeedScreen(
             Log.wtf("Loog", "Rendering FeedScreen")
             when {
                 uiState.errorMessage != null -> {
-                    // Error state
-                    uiState.errorMessage?.let { error ->
-                        Text(text = error, modifier = Modifier.align(Alignment.Center))
-                    }
+                    Text(
+                        text = uiState.errorMessage ?: "",
+                        modifier = Modifier.align(Alignment.Center)
+                    )
                 }
                 uiState.posts.isEmpty() && !isRefreshing -> {
-                    // Empty state
                     Text(
                         text = "No posts nearby",
                         modifier = Modifier.align(Alignment.Center)
                     )
                 }
                 else -> {
-                    // Feed list
-                    // Calculate absolute scaffold paddings so we can add them to the
-                    // LazyColumn contentPadding (start/end/bottom are important for nav bars).
                     val layoutDirection = LocalLayoutDirection.current
                     val startPadding = scaffoldPadding.calculateStartPadding(layoutDirection)
                     val endPadding = scaffoldPadding.calculateEndPadding(layoutDirection)
@@ -109,8 +104,18 @@ fun FeedScreen(
 
 @Composable
 fun PostItem(post: Post) {
+    val context = LocalContext.current
+
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable {
+                Log.d("FeedScreen", "Post tapped: ${post.id}") // add this line
+                val intent = Intent(context, PostDetailActivity::class.java)
+                intent.putExtra("postId", post.id) // make sure ID type matches
+                context.startActivity(intent)
+
+            },
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
@@ -120,8 +125,6 @@ fun PostItem(post: Post) {
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Distribute the three pieces (score, replies, time) evenly and align
-                // their text so they don't wrap awkwardly along the card edge.
                 Text(
                     text = "Score: ${post.score}",
                     modifier = Modifier.weight(1f),
@@ -141,3 +144,4 @@ fun PostItem(post: Post) {
         }
     }
 }
+
