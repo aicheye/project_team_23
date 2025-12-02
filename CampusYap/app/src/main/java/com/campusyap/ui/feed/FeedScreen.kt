@@ -1,5 +1,8 @@
 package com.campusyap.ui.feed
 
+import android.content.Intent
+import android.util.Log
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -10,13 +13,13 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults.Indicator
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.compose.ui.tooling.preview.Preview
-
-import android.util.Log
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import com.campusyap.ui.postdetail.PostDetailActivity
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -29,7 +32,6 @@ fun FeedScreen(
 ) {
     val uiState by feedViewModel.uiState.collectAsState()
     val isRefreshing = uiState.isLoading
-
     val pullRefreshState = rememberPullToRefreshState()
 
     // Fetch posts once when screen loads (using real location)
@@ -57,7 +59,7 @@ fun FeedScreen(
             },
             modifier = modifier
                 .fillMaxSize()
-                .padding(horizontal = 8.dp)
+                .padding(paddingValues)
         ) {
             when {
                 uiState.errorMessage != null -> {
@@ -105,8 +107,17 @@ fun FeedScreen(
 
 @Composable
 fun PostItem(post: Post) {
+    val context = LocalContext.current
+
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable {
+                Log.d("FeedScreen", "Post tapped: ${post.id}")
+                val intent = Intent(context, PostDetailActivity::class.java)
+                intent.putExtra("postId", post.id)
+                context.startActivity(intent)
+            },
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
@@ -116,8 +127,6 @@ fun PostItem(post: Post) {
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Distribute the three pieces (score, replies, time) evenly and align
-                // their text so they don't wrap awkwardly along the card edge.
                 Text(
                     text = "Score: ${post.score}",
                     modifier = Modifier.weight(1f),
