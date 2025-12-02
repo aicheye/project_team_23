@@ -20,21 +20,21 @@
 
 ---
 
-## What Went Well 🎉
+## What Went Well 
 1. We got started
 2. We finalized our idea
 3. Project structure initialized
 
 ---
 
-## What Didn't Go Well 🤔
+## What Didn't Go Well 
 1. We didn't complete any user stories
 2. 
 3. 
 
 ---
 
-## Action Items 💡
+## Action Items 
 
 | Action                                             | Owner   | Priority | Due Date |
 |----------------------------------------------------|---------|----------|----------|
@@ -92,21 +92,21 @@
 
 ---
 
-## What Went Well 🎉
+## What Went Well 
 1. We got started on stories
 2. We set up basic endpoints
 3. We have something to demo
 
 ---
 
-## What Didn't Go Well 🤔
+## What Didn't Go Well 
 1. We're behind (last sprint we didn't complete any user stories)
 2. 
 3. 
 
 ---
 
-## Action Items 💡
+## Action Items 
 
 | Action                                             | Owner   | Priority | Due Date |
 |----------------------------------------------------|---------|----------|----------|
@@ -150,21 +150,21 @@
 
 ---
 
-## What Went Well 🎉
+## What Went Well 
 1. Feed works
 2. 
 3. 
 
 ---
 
-## What Didn't Go Well 🤔
+## What Didn't Go Well 
 1. Many stories to do
 2. 
 3. 
 
 ---
 
-## Action Items 💡
+## Action Items 
 
 | Action | Owner | Priority | Due Date |
 |--------|-------|----------|----------|
@@ -210,21 +210,21 @@
 
 ---
 
-## What Went Well 🎉
+## What Went Well 
 1. Most of app functionality is complete
 2. 
 3. 
 
 ---
 
-## What Didn't Go Well 🤔
+## What Didn't Go Well 
 1. Many individual issues with Android Studio
 2. 
 3. 
 
 ---
 
-## Action Items 💡
+## Action Items 
 
 | Action | Owner | Priority | Due Date |
 |--------|-------|----------|----------|
