@@ -1,12 +1,8 @@
 pluginManagement {
     repositories {
-        google {
-            content {
-                includeGroupByRegex("com\\.android.*")
-                includeGroupByRegex("com\\.google.*")
-                includeGroupByRegex("androidx.*")
-            }
-        }
+        // Keep repositories broad to avoid blocking plugin artifacts
+        google()
+        maven { url = uri("https://maven.google.com") }
         mavenCentral()
         gradlePluginPortal()
     }
