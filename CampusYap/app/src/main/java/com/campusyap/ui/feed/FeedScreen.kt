@@ -14,86 +14,85 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import com.campusyap.ui.postdetail.PostDetailActivity
-import androidx.activity.ComponentActivity
-
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-@Preview
 fun FeedScreen(
     modifier: Modifier = Modifier,
-    scaffoldPadding: PaddingValues = PaddingValues(),
-    feedViewModel: FeedViewModel = viewModel()
+    feedViewModel: FeedViewModel = viewModel(),
+    onCreatePost: () -> Unit
 ) {
     val uiState by feedViewModel.uiState.collectAsState()
     val isRefreshing = uiState.isLoading
-
     val pullRefreshState = rememberPullToRefreshState()
 
     LaunchedEffect(Unit) {
         feedViewModel.refreshPosts()
     }
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-    ) {
-        PullToRefreshBox(
-            isRefreshing = isRefreshing,
-            state = pullRefreshState,
-            onRefresh = { feedViewModel.refreshPosts(lat = 43.4723, lon = -80.5449) },
-            indicator = {
-                Indicator(
-                    modifier = Modifier.align(Alignment.TopCenter),
-                    isRefreshing = isRefreshing,
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    state = pullRefreshState
-                )
-            },
+    Scaffold(
+        floatingActionButton = {
+            FloatingActionButton(
+                onClick = onCreatePost,
+                containerColor = MaterialTheme.colorScheme.primary
+            ) {
+                Icon(Icons.Default.Add, contentDescription = "Create New Post")
+            }
+        }
+    ) { paddingValues ->
+
+        Box(
             modifier = modifier
                 .fillMaxSize()
-                .padding(horizontal = 8.dp)
+                .padding(paddingValues)
         ) {
-            Log.wtf("Loog", "Rendering FeedScreen")
-            when {
-                uiState.errorMessage != null -> {
-                    Text(
-                        text = uiState.errorMessage ?: "",
-                        modifier = Modifier.align(Alignment.Center)
+            PullToRefreshBox(
+                isRefreshing = isRefreshing,
+                state = pullRefreshState,
+                onRefresh = { feedViewModel.refreshPosts() },
+                indicator = {
+                    Indicator(
+                        modifier = Modifier.align(Alignment.TopCenter),
+                        isRefreshing = isRefreshing,
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        state = pullRefreshState
                     )
-                }
-                uiState.posts.isEmpty() && !isRefreshing -> {
-                    Text(
-                        text = "No posts nearby",
-                        modifier = Modifier.align(Alignment.Center)
-                    )
-                }
-                else -> {
-                    val layoutDirection = LocalLayoutDirection.current
-                    val startPadding = scaffoldPadding.calculateStartPadding(layoutDirection)
-                    val endPadding = scaffoldPadding.calculateEndPadding(layoutDirection)
-                    val topPadding = scaffoldPadding.calculateTopPadding()
-                    val bottomPadding = scaffoldPadding.calculateBottomPadding()
-
-                    LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(
-                            start = startPadding + 8.dp,
-                            end = endPadding + 8.dp,
-                            top = topPadding + 8.dp,
-                            bottom = bottomPadding + 8.dp
-                        ),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        items(uiState.posts) { post ->
-                            PostItem(post = post)
+                },
+                modifier = modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 8.dp)
+            ) {
+                when {
+                    uiState.errorMessage != null -> {
+                        Text(
+                            text = uiState.errorMessage ?: "",
+                            modifier = Modifier.align(Alignment.Center),
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                    uiState.posts.isEmpty() && !isRefreshing -> {
+                        Text(
+                            text = "No posts nearby",
+                            modifier = Modifier.align(Alignment.Center),
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                    else -> {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            items(uiState.posts) { post ->
+                                PostItem(post = post)
+                            }
                         }
                     }
                 }
@@ -110,11 +109,10 @@ fun PostItem(post: Post) {
         modifier = Modifier
             .fillMaxWidth()
             .clickable {
-                Log.d("FeedScreen", "Post tapped: ${post.id}") // add this line
+                Log.d("FeedScreen", "Post tapped: ${post.id}")
                 val intent = Intent(context, PostDetailActivity::class.java)
-                intent.putExtra("postId", post.id) // make sure ID type matches
+                intent.putExtra("postId", post.id)
                 context.startActivity(intent)
-
             },
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
@@ -144,4 +142,3 @@ fun PostItem(post: Post) {
         }
     }
 }
-

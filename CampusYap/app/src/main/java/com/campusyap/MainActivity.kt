@@ -1,5 +1,6 @@
 package com.campusyap
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -14,8 +15,11 @@ import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffo
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.campusyap.ui.feed.FeedScreen
+import com.campusyap.ui.newpost.NewPostActivity
 import com.campusyap.ui.theme.CampusYapTheme
 
 class MainActivity : ComponentActivity() {
@@ -33,14 +37,13 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun CampusYapApp() {
     var currentDestination by remember { mutableStateOf(AppDestinations.HOME) }
+    val context = LocalContext.current
 
     NavigationSuiteScaffold(
         navigationSuiteItems = {
             AppDestinations.entries.forEach { destination ->
                 item(
-                    icon = {
-                        Icon(destination.icon, contentDescription = destination.label)
-                    },
+                    icon = { Icon(destination.icon, contentDescription = destination.label) },
                     label = { Text(destination.label) },
                     selected = destination == currentDestination,
                     onClick = { currentDestination = destination }
@@ -49,19 +52,17 @@ fun CampusYapApp() {
         }
     ) {
         Scaffold(modifier = Modifier.fillMaxSize()) { padding ->
-            // Remove top padding so the FeedScreen content can extend to the top of the window.
-            // Keep start/end and bottom padding to avoid overlapping navigation bars.
-            val start = padding.calculateStartPadding(LayoutDirection.Ltr)
-            val end = padding.calculateEndPadding(LayoutDirection.Ltr)
-            val bottom = padding.calculateBottomPadding()
-
             when (currentDestination) {
                 AppDestinations.HOME -> FeedScreen(
-                    modifier = Modifier.padding(start = start, end = end, bottom = bottom),
-                    scaffoldPadding = padding
+                    modifier = Modifier.padding(padding),
+                    onCreatePost = {
+                        // Launch NewPostActivity
+                        val intent = Intent(context, NewPostActivity::class.java)
+                        context.startActivity(intent)
+                    }
                 )
                 AppDestinations.FAVORITES -> Text(
-                    text = "Favorites",
+                    text = "Favorite",
                     modifier = Modifier.padding(padding)
                 )
                 AppDestinations.PROFILE -> Text(
@@ -72,6 +73,7 @@ fun CampusYapApp() {
         }
     }
 }
+
 
 enum class AppDestinations(
     val label: String,

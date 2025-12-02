@@ -6,6 +6,8 @@ import com.campusyap.data.model.VerifyResponse
 import com.campusyap.data.model.PostsResponse
 import com.campusyap.data.model.PostResponse
 import com.campusyap.data.model.RepliesResponse
+import com.campusyap.data.model.CreatePostRequest
+import com.campusyap.data.model.CreatePostResponse
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.GET
@@ -53,4 +55,11 @@ interface CampusYapApiService {
         @Header("Authorization") authorization: String
     ): Response<RepliesResponse> // You’ll need a RepliesResponse data class
 
+
+    // Create a new post
+    @POST("/api/post")
+    suspend fun createPost(
+        @Header("Authorization") authorization: String,
+        @Body request: CreatePostRequest
+    ): Response<CreatePostResponse>
 }
