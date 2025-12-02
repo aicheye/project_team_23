@@ -6,9 +6,7 @@ from math import radians, cos, sin, asin, sqrt, atan2
 import hashlib
 import uuid
 import secrets
-
 import mailtrap
-import uuid
 
 # ============================================================================
 # CAMPUS COORDINATES

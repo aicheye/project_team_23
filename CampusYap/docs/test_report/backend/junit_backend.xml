@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites><testsuite name="pytest" errors="0" failures="1" skipped="0" tests="16" time="5.597" timestamp="2025-12-02T02:08:13.977075-05:00" hostname="flora"><testcase classname="tests.test_ratelimit.TestPostRateLimits" name="test_within_limit_posts_succeed" time="1.116" /><testcase classname="tests.test_ratelimit.TestPostRateLimits" name="test_at_limit_eleventh_post_fails" time="0.334" /><testcase classname="tests.test_ratelimit.TestPostRateLimits" name="test_over_limit_multiple_429s" time="0.361" /><testcase classname="tests.test_ratelimit.TestReplyRateLimits" name="test_within_limit_replies_succeed" time="0.672" /><testcase classname="tests.test_ratelimit.TestReplyRateLimits" name="test_at_limit_21st_reply_fails" time="0.592" /><testcase classname="tests.test_ratelimit.TestReplyRateLimits" name="test_over_limit_multiple_429s" time="0.725" /><testcase classname="tests.test_ratelimit.TestRetryAfterHeader" name="test_post_429_has_retry_after" time="0.346" /><testcase classname="tests.test_ratelimit.TestRetryAfterHeader" name="test_reply_429_has_retry_after" time="0.560" /><testcase classname="tests.test_routes" name="test_health_check" time="0.078" /><testcase classname="tests.test_routes" name="test_verification_flow" time="0.121" /><testcase classname="tests.test_routes" name="test_create_post_unverified" time="0.070" /><testcase classname="tests.test_routes" name="test_create_post_success" time="0.102" /><testcase classname="tests.test_routes" name="test_get_posts_location" time="0.083"><failure message="assert 500 == 200&#10; +  where 500 = &lt;WrapperTestResponse streamed [500 INTERNAL SERVER ERROR]&gt;.status_code">test_client = &lt;FlaskClient &lt;Flask 'src.app'&gt;&gt;, init_database = &lt;SQLAlchemy mysql+pymysql://s532yang:***@riku.shoshin.uwaterloo.ca/SE101_Team_23?charset=utf8mb4&gt;
+
+    def test_get_posts_location(test_client, init_database):
+        """Test fetching posts by location"""
+        # Setup verified user
+        device_id = "verified_device"
+        email = "user@uwaterloo.ca"
+    
+        import hashlib
+        device_id_hash = hashlib.sha256(device_id.encode()).hexdigest()
+        from datetime import datetime, timedelta, timezone
+        verification = Verification(
+            device_id=device_id_hash,
+            email=email,
+            verified=True,
+            expires_at=datetime.now(timezone.utc) + timedelta(days=1)
+        )
+        init_database.session.add(verification)
+    
+        # Add some posts
+        # Post 1: Waterloo
+        post1 = Post(
+            anon_id=device_id_hash,
+            content="Waterloo Post",
+            latitude=43.4723,
+            longitude=-80.5449
+        )
+        # Post 2: Far away (Toronto)
+        post2 = Post(
+            anon_id=device_id_hash,
+            content="Toronto Post",
+            latitude=43.6532,
+            longitude=-79.3832
+        )
+        init_database.session.add(post1)
+        init_database.session.add(post2)
+        init_database.session.commit()
+    
+        # Get posts near Waterloo
+        response = test_client.get('/api/posts?lat=43.4723&amp;lon=-80.5449', headers={
+            'Authorization': f'Bearer {device_id}'
+        })
+    
+&gt;       assert response.status_code == 200
+E       assert 500 == 200
+E        +  where 500 = &lt;WrapperTestResponse streamed [500 INTERNAL SERVER ERROR]&gt;.status_code
+
+tests/test_routes.py:147: AssertionError</failure></testcase><testcase classname="tests.test_routes" name="test_reply_flow" time="0.115" /><testcase classname="tests.test_routes" name="test_vote_flow" time="0.136" /><testcase classname="tests.test_routes" name="test_flag_post" time="0.106" /></testsuite></testsuites>

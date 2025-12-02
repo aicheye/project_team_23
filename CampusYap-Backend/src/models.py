@@ -63,7 +63,7 @@ class Post(db.Model):
     __tablename__ = 'posts'
 
     id = db.Column(db.Uuid, primary_key=True, default=uuid.uuid4, nullable=False)
-    anon_id = db.Column(db.String(128), nullable=False)
+    anon_id = db.Column(db.String(64), nullable=False)
     content = db.Column(db.Text, nullable=False)
     latitude = db.Column(db.Float, nullable=True)  # round to 2 dp
     longitude = db.Column(db.Float, nullable=True)
@@ -100,12 +100,6 @@ class Post(db.Model):
         hours_since_created = (datetime.now(timezone.utc) - self.created_at).total_seconds() / 3600
         return self.score - (0.1 * hours_since_created)
 
-    @rank_score.expression
-    def rank_score(self):
-        seconds_since_created = func.unix_timestamp(func.now()) - func.unix_timestamp(self.created_at)
-        hours_since_created = seconds_since_created / 3600
-        return self.score - (0.1 * hours_since_created)
-
     def __repr__(self):
         return (f'<Post {self.id} score={self.score} flags={self.flag_count} hidden={self.hidden}>')
 
@@ -119,7 +113,8 @@ class Reply(db.Model):
 
     id = db.Column(db.Uuid, primary_key=True, default=uuid.uuid4, nullable=False)
     post_id = db.Column(db.Uuid, db.ForeignKey('posts.id', ondelete='CASCADE'), nullable=False)
-    anon_id = db.Column(db.String(128), nullable=False)
+    # Store hashed anonymous id (SHA-256 hex) as a 64-char string
+    anon_id = db.Column(db.String(64), nullable=False)
     content = db.Column(db.Text, nullable=False)
     created_at = db.Column(db.DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False)
 
@@ -140,7 +135,8 @@ class Vote(db.Model):
 
     id = db.Column(db.Uuid, primary_key=True, default=uuid.uuid4, nullable=False)
     post_id = db.Column(db.Uuid, db.ForeignKey('posts.id', ondelete='CASCADE'), nullable=False)
-    anon_id = db.Column(db.String(128), nullable=False)
+    # Store hashed anonymous id (SHA-256 hex) as a 64-char string
+    anon_id = db.Column(db.String(64), nullable=False)
     vote_type = db.Column(db.Boolean, nullable=False)
     created_at = db.Column(db.DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False)
 
@@ -163,7 +159,8 @@ class Flag(db.Model):
 
     id = db.Column(db.Uuid, primary_key=True, default=uuid.uuid4, nullable=False)
     post_id = db.Column(db.Uuid, db.ForeignKey('posts.id', ondelete='CASCADE'), nullable=False)
-    anon_id = db.Column(db.String(128), nullable=False)
+    # Store hashed anonymous id (SHA-256 hex) as a 64-char string
+    anon_id = db.Column(db.String(64), nullable=False)
     reason = db.Column(db.String(50), nullable=True)
     created_at = db.Column(db.DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False)
 

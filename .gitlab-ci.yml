@@ -1,0 +1,42 @@
+stages:
+  - test
+
+backend_test:
+  stage: test
+  image: python:3.11
+  script:
+    - cd CampusYap-Backend
+    - pip install -r requirements.txt
+    - mkdir -p ../CampusYap/docs/test_reports
+    - pytest \
+        --junitxml=../CampusYap/docs/test_reports/junit.xml \
+        --cov=src \
+        --cov-report=xml:../CampusYap/docs/test_reports/coverage.xml \
+        --cov-report=html:../CampusYap/docs/test_reports/htmlcov \
+        --html=../CampusYap/docs/test_reports/pytest_report.html
+  artifacts:
+    paths:
+      - CampusYap/docs/test_reports/
+    reports:
+      junit: CampusYap/docs/test_reports/junit.xml
+      coverage_report:
+        path: CampusYap/docs/test_reports/coverage.xml
+        coverage_format: cobertura
+
+android_test:
+  stage: test
+  image: mobiledevops/android-sdk-image:latest
+  before_script:
+    - apt-get update && apt-get install -y wget unzip
+    # Setup Android SDK (Simplified for example, usually use a pre-built image)
+    # For this file, I will assume the runner has Android SDK or use a docker image that has it.
+    # Using a common android docker image:
+  script:
+    - cd CampusYap
+    - ./gradlew testDebugUnitTest
+    - mkdir -p docs/test_reports/android
+    - cp -r app/build/reports/tests/* docs/test_reports/android/ || true
+    - cp -r app/build/test-results/* docs/test_reports/android/ || true
+  artifacts:
+    paths:
+      - CampusYap/docs/test_reports/

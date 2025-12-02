@@ -26,12 +26,20 @@ def app():
     """Create Flask app for testing"""
     from src.app import create_app
     app = create_app()
-    
+    # Use test DB to isolate from development/CI DB
+    app.config['TESTING'] = True
+    app.config['PROPAGATE_EXCEPTIONS'] = True
+    app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///:memory:'
+
     with app.app_context():
         db.create_all()
         yield app
+        # Clean session and truncate all tables to isolate tests
         db.session.remove()
-        db.drop_all()
+        for table in reversed(db.metadata.sorted_tables):
+            db.session.execute(table.delete())
+        db.session.commit()
+        # Do not drop schema; keep table definitions untouched
 
 
 @pytest.fixture
