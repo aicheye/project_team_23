@@ -28,8 +28,9 @@ object RetrofitInstance {
         .retryOnConnectionFailure(true)
         .build()
 
-    private const val BASE_URL = "http://10.0.2.2:5000/"
+    private const val BASE_URL = "http://127.0.0.1:5000/"
     // change to 10.0.2.2:5000 on some Android emulators
+    // change to http://127.0.0.1:5000/ for wired debugging on physical device
 
     val retrofit: Retrofit by lazy {
         Retrofit.Builder()

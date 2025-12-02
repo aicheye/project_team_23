@@ -1,5 +1,8 @@
 package com.campusyap.ui.feed
 
+import android.content.Intent
+import android.util.Log
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -10,43 +13,41 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults.Indicator
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.compose.ui.tooling.preview.Preview
-
-import android.util.Log
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import com.campusyap.ui.postdetail.PostDetailActivity
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-@Preview
 fun FeedScreen(
     modifier: Modifier = Modifier,
-    // accept the scaffold padding so we can add the navigation bar bottom padding to the
-    // LazyColumn contentPadding (prevents the list from being cut off by nav bars)
     scaffoldPadding: PaddingValues = PaddingValues(),
-    feedViewModel: FeedViewModel = viewModel()
+    feedViewModel: FeedViewModel = viewModel(),
+    lat: Double?,
+    lon: Double?
 ) {
     val uiState by feedViewModel.uiState.collectAsState()
     val isRefreshing = uiState.isLoading
-
     val pullRefreshState = rememberPullToRefreshState()
 
-    LaunchedEffect(Unit) {
-        feedViewModel.refreshPosts()
+    // Fetch posts once when screen loads (using real location)
+    LaunchedEffect(lat, lon) {
+        feedViewModel.refreshPosts(lat = lat, lon = lon)
     }
 
-    // Make the root Box fill the full size without top padding so content can reach the
-    // top of the screen. Apply padding only horizontally inside the pull-to-refresh box.
     Box(
-        modifier = modifier
-            .fillMaxSize()
+        modifier = modifier.fillMaxSize()
     ) {
         PullToRefreshBox(
             isRefreshing = isRefreshing,
             state = pullRefreshState,
-            onRefresh = { feedViewModel.refreshPosts(lat = 43.4723, lon = -80.5449) },
+            onRefresh = {
+                feedViewModel.refreshPosts(lat = lat, lon = lon)
+            },
             indicator = {
                 Indicator(
                     modifier = Modifier.align(Alignment.TopCenter),
@@ -56,31 +57,28 @@ fun FeedScreen(
                     state = pullRefreshState
                 )
             },
-            // Use the incoming modifier so scaffold padding (start/end/bottom) is preserved,
-            // then add horizontal padding for visual spacing.
             modifier = modifier
                 .fillMaxSize()
-                .padding(horizontal = 8.dp)
+                .padding(paddingValues)
         ) {
-            Log.wtf("Loog", "Rendering FeedScreen")
             when {
                 uiState.errorMessage != null -> {
-                    // Error state
                     uiState.errorMessage?.let { error ->
-                        Text(text = error, modifier = Modifier.align(Alignment.Center))
+                        Text(
+                            text = error,
+                            modifier = Modifier.align(Alignment.Center)
+                        )
                     }
                 }
+
                 uiState.posts.isEmpty() && !isRefreshing -> {
-                    // Empty state
                     Text(
                         text = "No posts nearby",
                         modifier = Modifier.align(Alignment.Center)
                     )
                 }
+
                 else -> {
-                    // Feed list
-                    // Calculate absolute scaffold paddings so we can add them to the
-                    // LazyColumn contentPadding (start/end/bottom are important for nav bars).
                     val layoutDirection = LocalLayoutDirection.current
                     val startPadding = scaffoldPadding.calculateStartPadding(layoutDirection)
                     val endPadding = scaffoldPadding.calculateEndPadding(layoutDirection)
@@ -109,8 +107,17 @@ fun FeedScreen(
 
 @Composable
 fun PostItem(post: Post) {
+    val context = LocalContext.current
+
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable {
+                Log.d("FeedScreen", "Post tapped: ${post.id}")
+                val intent = Intent(context, PostDetailActivity::class.java)
+                intent.putExtra("postId", post.id)
+                context.startActivity(intent)
+            },
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
@@ -120,8 +127,6 @@ fun PostItem(post: Post) {
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Distribute the three pieces (score, replies, time) evenly and align
-                // their text so they don't wrap awkwardly along the card edge.
                 Text(
                     text = "Score: ${post.score}",
                     modifier = Modifier.weight(1f),
