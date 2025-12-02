@@ -6,12 +6,12 @@ plugins {
 
 android {
     namespace = "com.campusyap"
-    compileSdk = 36
+    compileSdk = 35
 
     defaultConfig {
         applicationId = "com.campusyap"
         minSdk = 26
-        targetSdk = 36
+        targetSdk = 35
         versionCode = 1
         versionName = "1.0"
     }
@@ -21,7 +21,7 @@ android {
     }
 
     composeOptions {
-        kotlinCompilerExtensionVersion = "1.5.3" // matches Kotlin 2.0.21
+        kotlinCompilerExtensionVersion = "1.7.3"
     }
 
     compileOptions {
