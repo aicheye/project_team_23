@@ -123,17 +123,21 @@ def seed_posts(app):
 def cleanup_test_data(app):
     """
     Automatically cleanup test data after all tests complete.
-    Removes all posts with [TEST] prefix in content.
+    Removes all posts, replies, and votes marked with [TEST] prefix.
     """
     yield  # Tests run here
     
     # Cleanup after all tests
     with app.app_context():
         try:
-            # Delete test posts (those with [TEST] prefix)
-            deleted = Post.query.filter(Post.content.like('[TEST]%')).delete(synchronize_session=False)
+            # Delete test replies first (due to foreign keys)
+            deleted_replies = Reply.query.filter(Reply.content.like('[TEST]%')).delete(synchronize_session=False)
+            
+            # Delete test posts (CASCADE will handle remaining votes/replies)
+            deleted_posts = Post.query.filter(Post.content.like('[TEST]%')).delete(synchronize_session=False)
+            
             db.session.commit()
-            print(f"\n✓ Cleaned up {deleted} test posts from database")
+            print(f"\n✓ Cleaned up {deleted_posts} test posts and {deleted_replies} test replies from database")
         except Exception as e:
             print(f"\n⚠️  Cleanup failed: {e}")
             db.session.rollback()
@@ -143,13 +147,14 @@ def cleanup_test_data(app):
 def seed_engagement(app, seed_posts):
     """
     Add replies and votes to create realistic engagement patterns
+    Uses [TEST] prefix for cleanup identification
     """
     with app.app_context():
         fake = Faker()
         Faker.seed(43)
         
-        # Get all post IDs
-        post_ids = [p.id for p in seed_posts[:1000]]  # Engagement on first 1k posts
+        # Get all test post IDs (first 1000 for performance)
+        post_ids = [p.id for p in seed_posts[:1000]]
         
         replies = []
         votes = []
@@ -162,8 +167,8 @@ def seed_engagement(app, seed_posts):
                     reply = Reply(
                         id=uuid.uuid4(),
                         post_id=post_id,
-                        anon_id=_sha256_hash(f"replier_{fake.random_int(0, 200)}"),
-                        content=fake.sentence(),
+                        anon_id=_sha256_hash(f"test_replier_{fake.random_int(0, 200)}"),
+                        content=f"[TEST] {fake.sentence()}",  # Mark as test
                         created_at=datetime.now(timezone.utc)
                     )
                     replies.append(reply)
@@ -175,7 +180,7 @@ def seed_engagement(app, seed_posts):
                     vote = Vote(
                         id=uuid.uuid4(),
                         post_id=post_id,
-                        anon_id=_sha256_hash(f"voter_{j}_{post_id}"),
+                        anon_id=_sha256_hash(f"test_voter_{j}_{post_id}"),
                         vote_type=fake.boolean(),
                         created_at=datetime.now(timezone.utc)
                     )
@@ -185,7 +190,7 @@ def seed_engagement(app, seed_posts):
         db.session.bulk_save_objects(votes)
         db.session.commit()
         
-        print(f"✓ Added {len(replies)} replies and {len(votes)} votes")
+        print(f"✓ Added {len(replies)} test replies and {len(votes)} test votes")
 
 
 # ============================================================================
@@ -334,7 +339,7 @@ def test_performance_targets(app, seed_posts, seed_engagement):
 
 def test_query_plan_analysis(app, seed_posts):
     """
-    Run EXPLAIN QUERY PLAN on feed queries to verify index usage
+    Run EXPLAIN on feed queries to verify index usage (MySQL version)
     """
     with app.app_context():
         from sqlalchemy import text
@@ -343,7 +348,7 @@ def test_query_plan_analysis(app, seed_posts):
             'hot_sort': """
                 SELECT * FROM posts 
                 WHERE hidden = 0 
-                ORDER BY (score - (0.1 * (strftime('%s', 'now') - strftime('%s', created_at)) / 3600)) DESC
+                ORDER BY (score - (0.1 * (UNIX_TIMESTAMP(NOW()) - UNIX_TIMESTAMP(created_at)) / 3600)) DESC
                 LIMIT 20
             """,
             'new_sort': """
@@ -366,11 +371,15 @@ def test_query_plan_analysis(app, seed_posts):
         
         for query_name, query_sql in queries.items():
             print(f"\n{query_name.upper()}:")
-            result = db.session.execute(text(f"EXPLAIN QUERY PLAN {query_sql}"))
+            # MySQL uses EXPLAIN (not EXPLAIN QUERY PLAN)
+            result = db.session.execute(text(f"EXPLAIN {query_sql}"))
             for row in result:
-                print(f"  {row}")
+                # MySQL EXPLAIN returns different columns than SQLite
+                # Key columns: table, type, possible_keys, key, rows
+                print(f"  Table: {row.table}, Type: {row.type}, Key: {row.key}, Rows: {row.rows}")
         
         print("="*60 + "\n")
+
 
 if __name__ == '__main__':
     pytest.main([__file__, '-v', '--benchmark-only', '--benchmark-json=benchmark_results.json'])
