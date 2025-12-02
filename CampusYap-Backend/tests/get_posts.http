@@ -1,0 +1,4 @@
+### GET request to example server
+GET http://127.0.0.1:5000/api/posts?lat=43.4723&lon=-80.5449
+Authorization: Bearer device-uuid-1
+###

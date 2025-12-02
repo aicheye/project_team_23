@@ -19,8 +19,7 @@ def test_client():
     app = create_app()
     app.config['TESTING'] = True
     app.config['PROPAGATE_EXCEPTIONS'] = True
-    app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///:memory:'
-    
+
     # Mock Mailtrap to prevent actual email sending
     with patch('src.services.mailtrap') as mock_mailtrap:
         # Create a test client using the Flask application configured for testing
@@ -36,27 +35,30 @@ def test_client():
 
 @pytest.fixture(scope='function')
 def init_database(test_client):
-    """Provide a clean database state for each test without dropping the schema.
+    """Provide a clean database state for each test using transactions.
 
-    The module-scoped `test_client` fixture creates the database schema once using
-    `db.create_all()`. Dropping tables at function teardown removes the schema and
-    causes later tests that rely on the schema to fail. To avoid that, this
-    fixture truncates (deletes rows from) every table before and after each
-    test, isolating test data while preserving the schema.
+    This fixture wraps each test in a database transaction that gets rolled back
+    after the test completes. This preserves any existing data in the database
+    while ensuring test isolation.
     """
-    # Ensure schema exists (safe no-op if already created)
-    db.create_all()
+    # Start a new transaction
+    connection = db.engine.connect()
+    transaction = connection.begin()
 
-    # Truncate all tables before the test to ensure a clean state
-    for table in reversed(db.metadata.sorted_tables):
-        db.session.execute(table.delete())
-    db.session.commit()
+    # Temporarily replace the session with one bound to our transaction
+    original_session = db.session
+    # Create a session factory bound to the connection and use a scoped session
+    from sqlalchemy.orm import scoped_session, sessionmaker
+
+    SessionFactory = sessionmaker(bind=connection)
+    db.session = scoped_session(SessionFactory)
 
     yield db  # this is where the testing happens!
 
-    # Rollback any open transaction, then truncate tables again to clean up
-    db.session.rollback()
-    for table in reversed(db.metadata.sorted_tables):
-        db.session.execute(table.delete())
-    db.session.commit()
-    db.session.remove()
+    # Rollback the transaction to undo all changes made during the test
+    db.session.close()
+    transaction.rollback()
+    connection.close()
+
+    # Restore the original session
+    db.session = original_session
