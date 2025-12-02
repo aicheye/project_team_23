@@ -207,7 +207,7 @@ fun CampusYapApp(lat: Double?, lon: Double?) {
                     lon = lon
                 )
                 AppDestinations.FAVORITES -> Text(
-                    text = "Favorite",
+                    text = "Favorites",
                     modifier = Modifier.padding(padding)
                 )
                 AppDestinations.PROFILE -> Text(
