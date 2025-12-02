@@ -1,4 +1,4 @@
-package com.campusyap.ui.postdetail
+package com.campusyap.ui.feed
 
 import android.app.Application
 import android.util.Log

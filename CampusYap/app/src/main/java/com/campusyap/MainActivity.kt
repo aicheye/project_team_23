@@ -1,4 +1,4 @@
-package com.example.campusyap
+package com.campusyap
 
 import android.Manifest
 import android.content.Intent
@@ -10,7 +10,6 @@ import android.app.AlertDialog
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import android.app.AlertDialog
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.*
@@ -31,16 +30,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewScreenSizes
-import androidx.core.app.ActivityCompat
-import androidx.core.content.ContextCompat
-import com.example.campusyap.ui.theme.CampusYapTheme
+import com.campusyap.ui.theme.CampusYapTheme
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityCompat
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.core.content.ContextCompat
-import com.example.campusyap.ui.feed.FeedScreen
-import com.example.campusyap.ui.theme.CampusYapTheme
+import com.campusyap.ui.feed.FeedScreen
+import com.campusyap.ui.feed.FeedScreen
+import com.campusyap.ui.theme.CampusYapTheme
 import com.google.android.gms.location.FusedLocationProviderClient
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority

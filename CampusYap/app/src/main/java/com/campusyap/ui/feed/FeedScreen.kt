@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.ui.platform.LocalLayoutDirection
 import com.campusyap.ui.postdetail.PostDetailActivity
 
 @OptIn(ExperimentalMaterial3Api::class)
