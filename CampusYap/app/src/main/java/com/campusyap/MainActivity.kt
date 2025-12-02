@@ -6,10 +6,10 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
-import android.app.AlertDialog
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import android.app.AlertDialog
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.*
@@ -17,9 +17,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBox
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -34,14 +37,15 @@ import com.campusyap.ui.theme.CampusYapTheme
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityCompat
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.core.content.ContextCompat
 import com.campusyap.ui.feed.FeedScreen
-import com.campusyap.ui.feed.FeedScreen
 import com.campusyap.ui.theme.CampusYapTheme
+import com.campusyap.PermissionManager
 import com.google.android.gms.location.FusedLocationProviderClient
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
+import androidx.compose.ui.platform.LocalContext
+import com.campusyap.ui.newpost.NewPostActivity
 
 class MainActivity : ComponentActivity() {
 
@@ -176,14 +180,16 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-@PreviewScreenSizes
+
 @Composable
 fun CampusYapApp(lat: Double?, lon: Double?) {
     var currentDestination by rememberSaveable { mutableStateOf(AppDestinations.HOME) }
 
+    val context = LocalContext.current
+
     NavigationSuiteScaffold(
         navigationSuiteItems = {
-            AppDestinations.entries.forEach {
+            AppDestinations.entries.forEach { destination ->
                 item(
                     icon = { Icon(destination.icon, contentDescription = destination.label) },
                     label = { Text(destination.label) },
@@ -193,7 +199,21 @@ fun CampusYapApp(lat: Double?, lon: Double?) {
             }
         }
     ) {
-        Scaffold(modifier = Modifier.fillMaxSize()) { padding ->
+        Scaffold(modifier = Modifier.fillMaxSize(), floatingActionButton = {
+            // Only show FAB on the Home destination
+            if (currentDestination == AppDestinations.HOME) {
+                FloatingActionButton(
+                    onClick = {
+                        // Start the existing NewPostActivity
+                        val intent = Intent(context, NewPostActivity::class.java)
+                        context.startActivity(intent)
+                    },
+                    containerColor = MaterialTheme.colorScheme.primary
+                ) {
+                    Icon(Icons.Default.Add, contentDescription = "Add post")
+                }
+            }
+        }) { padding ->
             val start = padding.calculateStartPadding(LayoutDirection.Ltr)
             val end = padding.calculateEndPadding(LayoutDirection.Ltr)
             val bottom = padding.calculateBottomPadding()

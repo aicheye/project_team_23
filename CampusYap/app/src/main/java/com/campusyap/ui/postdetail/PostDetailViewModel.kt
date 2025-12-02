@@ -1,12 +1,13 @@
-package com.campusyap.ui.feed
+package com.campusyap.ui.postdetail
 
 import android.app.Application
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
 import com.campusyap.data.api.RetrofitInstance
+import com.campusyap.data.model.PostDto
+import com.campusyap.data.model.RepliesResponse
+import com.campusyap.data.model.PostResponse
 import com.campusyap.data.preferences.PreferencesManager
 import com.campusyap.ui.feed.Post
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -43,7 +44,8 @@ class PostDetailViewModel(
                 val response = apiService.getPost(postId = postId, authorization = authHeader)
 
                 if (response.isSuccessful) {
-                    val postDto = response.body()?.post
+                    val postResponse: PostResponse? = response.body()
+                    val postDto: PostDto? = postResponse?.post
                     if (postDto != null) {
                         _uiState.value = _uiState.value.copy(
                             post = Post(
@@ -90,8 +92,9 @@ class PostDetailViewModel(
                 val response = apiService.getReplies(postId = postId, authorization = authHeader)
 
                 if (response.isSuccessful) {
-                    val repliesDto = response.body()?.replies ?: emptyList()
-                    val replies = repliesDto.map { dto ->
+                    val repliesResponse: RepliesResponse? = response.body()
+                    val repliesDto: List<com.campusyap.data.model.ReplyDto> = repliesResponse?.replies ?: emptyList()
+                    val replies: List<Reply> = repliesDto.map { dto ->
                         Reply(
                             id = dto.id,
                             postId = dto.post_id,

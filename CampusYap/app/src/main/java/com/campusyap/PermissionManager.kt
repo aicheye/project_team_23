@@ -1,4 +1,4 @@
-package com.example.campusyap
+package com.campusyap
 
 import android.content.Context
 import android.content.pm.PackageManager

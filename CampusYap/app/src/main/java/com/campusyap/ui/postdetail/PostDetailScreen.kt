@@ -9,8 +9,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.campusyap.ui.feed.Post
-import com.campusyap.ui.postdetail.Reply
 
 @Composable
 fun PostDetailScreen(

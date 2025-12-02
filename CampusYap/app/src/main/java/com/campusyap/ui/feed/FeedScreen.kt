@@ -14,13 +14,12 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.ui.platform.LocalLayoutDirection
 import com.campusyap.ui.postdetail.PostDetailActivity
+import androidx.compose.foundation.layout.statusBarsPadding
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -41,7 +40,10 @@ fun FeedScreen(
     }
 
     Box(
-        modifier = modifier.fillMaxSize()
+        // Add statusBarsPadding so top content doesn't overlap the status bar
+        modifier = modifier
+            .fillMaxSize()
+            .statusBarsPadding()
     ) {
         PullToRefreshBox(
             isRefreshing = isRefreshing,
@@ -60,7 +62,7 @@ fun FeedScreen(
             },
             modifier = modifier
                 .fillMaxSize()
-                .padding(paddingValues)
+                .padding(scaffoldPadding)
         ) {
             when {
                 uiState.errorMessage != null -> {
