@@ -279,3 +279,60 @@ def test_flag_post(test_client, init_database):
     # Check flag count
     updated_post = Post.query.get(post.id)
     assert updated_post.flag_count == 1
+
+
+def test_request_verification_invalid_email(test_client):
+    """Invalid email format should return 400"""
+    response = test_client.post('/api/verify', json={
+        "email": "not-an-email",
+        "device_id": "dev1"
+    })
+    assert response.status_code == 400
+
+
+def test_request_verification_invalid_domain(test_client):
+    """Email with disallowed domain should return 403"""
+    response = test_client.post('/api/verify', json={
+        "email": "user@gmail.com",
+        "device_id": "dev2"
+    })
+    assert response.status_code == 403
+
+
+def test_confirm_invalid_token_format(test_client):
+    """Non-6-digit token formats are rejected"""
+    response = test_client.get('/api/confirm/abc')
+    assert response.status_code == 400
+
+
+def test_check_email_not_verified(test_client, init_database):
+    """Checking a device that does not exist returns verified False"""
+    response = test_client.get('/api/verify/nonexistent_device')
+    assert response.status_code == 200
+    data = json.loads(response.data)
+    assert data['verified'] is False
+
+
+def test_get_posts_outside_boundary_and_missing_params(test_client, init_database):
+    """Missing params => 400; outside campus => 403"""
+    # Setup verified user
+    device_id = "far_device"
+    import hashlib
+    device_id_hash = hashlib.sha256(device_id.encode()).hexdigest()
+    from datetime import datetime, timedelta, timezone
+    verification = Verification(
+        device_id=device_id_hash,
+        email="u@uwaterloo.ca",
+        verified=True,
+        expires_at=datetime.now(timezone.utc) + timedelta(days=1)
+    )
+    init_database.session.add(verification)
+    init_database.session.commit()
+
+    # Missing params
+    response = test_client.get('/api/posts', headers={'Authorization': f'Bearer {device_id}'})
+    assert response.status_code == 400
+
+    # Outside boundary (lat/lon far away)
+    response = test_client.get('/api/posts?lat=0&lon=0', headers={'Authorization': f'Bearer {device_id}'})
+    assert response.status_code == 403
