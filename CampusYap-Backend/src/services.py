@@ -1,12 +1,14 @@
-from .models import db, Verification, Post, Reply, Vote, Flag
-from datetime import datetime, timezone, timedelta
-from flask import current_app
-from sqlalchemy import func, desc
-from math import radians, cos, sin, asin, sqrt, atan2
 import hashlib
-import uuid
 import secrets
+import uuid
+from datetime import datetime, timedelta, timezone
+from math import asin, atan2, cos, radians, sin, sqrt
+
 import mailtrap
+from flask import current_app
+from sqlalchemy import desc, func
+
+from .models import Flag, Post, Reply, Verification, Vote, db
 
 # ============================================================================
 # CAMPUS COORDINATES
@@ -295,7 +297,28 @@ def get_posts_by_location(user_lat, user_lon, radius_km=10, sort='hot', limit=20
 
     Returns: List of Post objects
     """
-    # Haversine distance calculation
+    # If SQLite in CI, fall back to Python haversine + sorting
+    try:
+        dialect = db.session.bind.dialect.name if db.session.bind is not None else None
+    except Exception:
+        dialect = None
+
+    if dialect == 'sqlite':
+        candidates = Post.query.filter(Post.hidden == False).all()
+        within = [
+            p for p in candidates
+            if p.latitude is not None and p.longitude is not None and
+               haversine_float(user_lat, user_lon, p.latitude, p.longitude) <= radius_km
+        ]
+        if sort == 'new':
+            within.sort(key=lambda p: p.created_at, reverse=True)
+        elif sort == 'top':
+            within.sort(key=lambda p: (p.score, p.created_at), reverse=True)
+        else:
+            within.sort(key=lambda p: (p.rank_score, p.created_at), reverse=True)
+        return within[offset: offset + limit]
+
+    # MySQL path: compute distance and sorting in SQL
     distance = 6371 * func.acos(
         func.cos(func.radians(user_lat)) *
         func.cos(func.radians(Post.latitude)) *
@@ -304,20 +327,15 @@ def get_posts_by_location(user_lat, user_lon, radius_km=10, sort='hot', limit=20
         func.sin(func.radians(Post.latitude))
     )
 
-    query = Post.query.filter(distance <= radius_km, Post.hidden==False)
-
-    # US-2.6, server-side sorting and index, refer to routes.py to see how this is used
+    query = Post.query.filter(distance <= radius_km, Post.hidden == False)
     if sort == 'new':
         query = query.order_by(Post.created_at.desc())
     elif sort == 'top':
         query = query.order_by(Post.score.desc(), Post.created_at.desc())
-
-    else:  # 'hot'
-        # Use sqlalchemy.desc() on the hybrid attribute to ensure a SQL expression is produced
+    else:
         query = query.order_by(desc(Post.rank_score), Post.created_at.desc())
 
-    posts = query.limit(limit).offset(offset).all()
-    return posts
+    return query.limit(limit).offset(offset).all()
 
 
 def get_post_by_id(post_id):
