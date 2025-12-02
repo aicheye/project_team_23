@@ -62,7 +62,7 @@ fun CampusYapApp() {
                     }
                 )
                 AppDestinations.FAVORITES -> Text(
-                    text = "Favorite",
+                    text = "Favorites",
                     modifier = Modifier.padding(padding)
                 )
                 AppDestinations.PROFILE -> Text(
@@ -73,6 +73,7 @@ fun CampusYapApp() {
         }
     }
 }
+
 
 
 enum class AppDestinations(
