@@ -1,5 +1,8 @@
 package com.campusyap.ui.feed
 
+import android.content.Intent
+import android.util.Log
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -10,13 +13,15 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults.Indicator
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.ui.tooling.preview.Preview
+import com.campusyap.ui.postdetail.PostDetailActivity
+import androidx.activity.ComponentActivity
 
-import android.util.Log
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -105,8 +110,18 @@ fun FeedScreen(
 
 @Composable
 fun PostItem(post: Post) {
+    val context = LocalContext.current
+
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable {
+                Log.d("FeedScreen", "Post tapped: ${post.id}") // add this line
+                val intent = Intent(context, PostDetailActivity::class.java)
+                intent.putExtra("postId", post.id) // make sure ID type matches
+                context.startActivity(intent)
+
+            },
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
@@ -116,8 +131,6 @@ fun PostItem(post: Post) {
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Distribute the three pieces (score, replies, time) evenly and align
-                // their text so they don't wrap awkwardly along the card edge.
                 Text(
                     text = "Score: ${post.score}",
                     modifier = Modifier.weight(1f),
@@ -137,3 +150,4 @@ fun PostItem(post: Post) {
         }
     }
 }
+
