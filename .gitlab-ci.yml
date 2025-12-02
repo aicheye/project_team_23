@@ -7,13 +7,8 @@ backend_test:
   script:
     - cd CampusYap-Backend
     - pip install -r requirements.txt
-    - mkdir -p ../CampusYap/docs/test_reports
-    - pytest \
-        --junitxml=../CampusYap/docs/test_reports/junit.xml \
-        --cov=src \
-        --cov-report=xml:../CampusYap/docs/test_reports/coverage.xml \
-        --cov-report=html:../CampusYap/docs/test_reports/htmlcov \
-        --html=../CampusYap/docs/test_reports/pytest_report.html
+    - mkdir -p ../CampusYap/docs/test_reports/python
+    - pytest --junitxml=../CampusYap/docs/test_reports/python/junit.xml --cov=src --cov-report=xml:../CampusYap/docs/test_reports/python/coverage.xml --cov-report=html:../CampusYap/docs/test_reports/python/htmlcov --html=../CampusYap/docs/test_reports/python/pytest_report.html
   artifacts:
     paths:
       - CampusYap/docs/test_reports/

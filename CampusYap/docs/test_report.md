@@ -1,22 +1,38 @@
-# Test Report
 
-**Date:** 2025-12-02
-**Version:** 1.0
+# Test Reports
 
-## 1. Summary
-This report summarizes the testing results for the CampusYap P1 release.
+This file points to where test reports are stored for the repository and how to view or regenerate them.
 
-## 2. Backend Results
-*   **Pass Rate:** 100% (Expected)
-*   **Coverage:** > 80% (Target met)
-*   **Load Test:** Successfully handled 100 concurrent users with < 200ms average latency.
+**Locations**
+- **Project (summarized reports):** `./docs/test_reports/` — contains `coverage.xml`, `junit.xml`, `pytest_report.html` and `htmlcov/`.
+- **Backend (Python):** tests live in `CampusYap-Backend/tests/`. Built or archived reports are placed in `./docs/test_reports/`.
+- **Android app (CampusYap):** test outputs are under `CampusYap/app/build/reports/` — unit test reports in the `tests/` subfolders and instrumentation/connected test reports under `androidTests/` or similar paths.
 
-## 3. Android Results
-*   **Unit Tests:** All ViewModel and Repository tests passed.
-*   **UI Tests:** Feed screen rendering verified.
+**How to view reports**
+- Open HTML reports in your browser (Linux):
 
-## 4. Issues Found
-*   (List any bugs found during testing here)
+	`xdg-open ./docs/test_reports/pytest_report.html`
 
-## 5. Conclusion
-The application meets the stability and reliability requirements for the P1 release.
+- Open XML/JUnit or coverage files in CI dashboards, IDEs, or tools that consume those formats.
+
+**Regenerate reports**
+- Backend (pytest):
+
+	```bash
+	cd CampusYap-Backend
+	pytest
+	```
+
+	(If you want HTML/JUnit outputs use `pytest --junitxml=../docs/test_reports/backend-junit.xml --html=../docs/test_reports/pytest_report.html --self-contained-html` — requires `pytest-html`.)
+
+- Android (Gradle):
+
+	```bash
+	cd CampusYap
+	./gradlew test        # run unit tests and generate reports
+	./gradlew connectedAndroidTest  # run instrumentation tests (device/emulator required)
+	```
+
+**Notes**
+- The repository keeps a copy of recent reports in `./docs/test_reports/` for quick reference. The Android build produces more detailed reports in `CampusYap/app/build/reports/` after a Gradle build.
+- If a report you expect is missing, run the corresponding test command above and check the target `build/reports` or `docs/test_reports/` paths.
