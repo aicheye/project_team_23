@@ -27,7 +27,7 @@ class FeedViewModel(
     private val _uiState = MutableStateFlow(FeedUIState())
     val uiState: StateFlow<FeedUIState> = _uiState
 
-    fun refreshPosts(lat: Double = 43.4723, lon: Double = -80.5449) {
+    fun refreshPosts(lat: Double? = 43.4723, lon: Double? = -80.5449) {
         Log.wtf("Loog", "Refreshing posts")
         _uiState.value = _uiState.value.copy(isLoading = true, errorMessage = null)
         viewModelScope.launch {

@@ -14,7 +14,7 @@ class PostRepository(
     private val preferencesManager: PreferencesManager
 ) {
 
-    suspend fun getPosts(lat: Double, lon: Double): Result<List<Post>> {
+    suspend fun getPosts(lat: Double?, lon: Double?): Result<List<Post>> {
         Log.d("PostRepository", "Fetching posts…")
 
         return withContext(Dispatchers.IO) {
