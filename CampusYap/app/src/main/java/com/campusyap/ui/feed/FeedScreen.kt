@@ -25,74 +25,78 @@ import com.campusyap.ui.postdetail.PostDetailActivity
 @Composable
 fun FeedScreen(
     modifier: Modifier = Modifier,
+    scaffoldPadding: PaddingValues = PaddingValues(),
     feedViewModel: FeedViewModel = viewModel(),
-    onCreatePost: () -> Unit
+    lat: Double?,
+    lon: Double?
 ) {
     val uiState by feedViewModel.uiState.collectAsState()
     val isRefreshing = uiState.isLoading
     val pullRefreshState = rememberPullToRefreshState()
 
-    LaunchedEffect(Unit) {
-        feedViewModel.refreshPosts()
+    // Fetch posts once when screen loads (using real location)
+    LaunchedEffect(lat, lon) {
+        feedViewModel.refreshPosts(lat = lat, lon = lon)
     }
 
-    Scaffold(
-        floatingActionButton = {
-            FloatingActionButton(
-                onClick = onCreatePost,
-                containerColor = MaterialTheme.colorScheme.primary
-            ) {
-                Icon(Icons.Default.Add, contentDescription = "Create New Post")
-            }
-        }
-    ) { paddingValues ->
-
-        Box(
+    Box(
+        modifier = modifier.fillMaxSize()
+    ) {
+        PullToRefreshBox(
+            isRefreshing = isRefreshing,
+            state = pullRefreshState,
+            onRefresh = {
+                feedViewModel.refreshPosts(lat = lat, lon = lon)
+            },
+            indicator = {
+                Indicator(
+                    modifier = Modifier.align(Alignment.TopCenter),
+                    isRefreshing = isRefreshing,
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    state = pullRefreshState
+                )
+            },
             modifier = modifier
                 .fillMaxSize()
                 .padding(paddingValues)
         ) {
-            PullToRefreshBox(
-                isRefreshing = isRefreshing,
-                state = pullRefreshState,
-                onRefresh = { feedViewModel.refreshPosts() },
-                indicator = {
-                    Indicator(
-                        modifier = Modifier.align(Alignment.TopCenter),
-                        isRefreshing = isRefreshing,
-                        containerColor = MaterialTheme.colorScheme.primaryContainer,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        state = pullRefreshState
+            when {
+                uiState.errorMessage != null -> {
+                    uiState.errorMessage?.let { error ->
+                        Text(
+                            text = error,
+                            modifier = Modifier.align(Alignment.Center)
+                        )
+                    }
+                }
+
+                uiState.posts.isEmpty() && !isRefreshing -> {
+                    Text(
+                        text = "No posts nearby",
+                        modifier = Modifier.align(Alignment.Center)
                     )
-                },
-                modifier = modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 8.dp)
-            ) {
-                when {
-                    uiState.errorMessage != null -> {
-                        Text(
-                            text = uiState.errorMessage ?: "",
-                            modifier = Modifier.align(Alignment.Center),
-                            textAlign = TextAlign.Center
-                        )
-                    }
-                    uiState.posts.isEmpty() && !isRefreshing -> {
-                        Text(
-                            text = "No posts nearby",
-                            modifier = Modifier.align(Alignment.Center),
-                            textAlign = TextAlign.Center
-                        )
-                    }
-                    else -> {
-                        LazyColumn(
-                            modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            items(uiState.posts) { post ->
-                                PostItem(post = post)
-                            }
+                }
+
+                else -> {
+                    val layoutDirection = LocalLayoutDirection.current
+                    val startPadding = scaffoldPadding.calculateStartPadding(layoutDirection)
+                    val endPadding = scaffoldPadding.calculateEndPadding(layoutDirection)
+                    val topPadding = scaffoldPadding.calculateTopPadding()
+                    val bottomPadding = scaffoldPadding.calculateBottomPadding()
+
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(
+                            start = startPadding + 8.dp,
+                            end = endPadding + 8.dp,
+                            top = topPadding + 8.dp,
+                            bottom = bottomPadding + 8.dp
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(uiState.posts) { post ->
+                            PostItem(post = post)
                         }
                     }
                 }
