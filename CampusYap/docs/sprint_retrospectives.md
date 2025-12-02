@@ -131,9 +131,9 @@
 **Overall Sprint Rating:** ⭐⭐⭐ (3/5) 
 
 ## Sprint Info
-- **Sprint:** [#3] | **Dates:** Nov 19 - Nov 25 | **Retrospective Date:** Nov 25
-- **Team:** [Names of attendees]
-- **Facilitator:** [Name]
+- **Sprint:** 3 | **Dates:** Nov 19 - Nov 25 | **Retrospective Date:** Nov 25
+- **Team:** Matthew, Olivia, Gabriel, Qinkai, Sean
+- **Facilitator:** Matthew
 
 ---
 
@@ -187,3 +187,63 @@
 ---
 
 **Overall Sprint Rating:** ⭐⭐
+
+---
+
+## Sprint Info
+- **Sprint:** 4 | **Dates:** Nov 26 - Dec 2 | **Retrospective Date:** Dec 2
+- **Team:** Matthew, Olivia, Gabriel, Qinkai, Sean
+- **Facilitator:** Matthew
+
+---
+
+## Sprint Summary
+
+| Metric | Planned | Actual |
+|--------|---------|--------|
+| Story Points | 50 | 20 |
+| User Stories | 12 | 5 |
+| Velocity | 50/week | 20/week |
+
+**Sprint Goal:** Location, Post, Vote, Reply Functionality
+**Goal Achieved:** [ ] Yes [X] Partially [ ] No
+
+---
+
+## What Went Well 🎉
+1. Most of app functionality is complete
+2. 
+3. 
+
+---
+
+## What Didn't Go Well 🤔
+1. Many individual issues with Android Studio
+2. 
+3. 
+
+---
+
+## Action Items 💡
+
+| Action | Owner | Priority | Due Date |
+|--------|-------|----------|----------|
+| complete outsanding user stories| All |  0| Dec 9 |
+| review and merge completed story branches | All | 0 | Dec 9 |
+
+---
+
+## Key Learnings
+- Android dev really really sucks
+- 
+
+---
+
+## Next Sprint
+- **Focus:** Finish stories
+- **Estimated Points:** 30
+- **Action Items Carry-over:** 2
+
+---
+
+**Overall Sprint Rating:** ⭐⭐⭐
