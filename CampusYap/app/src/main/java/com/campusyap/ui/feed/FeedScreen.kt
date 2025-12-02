@@ -14,14 +14,12 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import com.campusyap.ui.postdetail.PostDetailActivity
-import androidx.activity.ComponentActivity
-
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -34,7 +32,6 @@ fun FeedScreen(
 ) {
     val uiState by feedViewModel.uiState.collectAsState()
     val isRefreshing = uiState.isLoading
-
     val pullRefreshState = rememberPullToRefreshState()
 
     // Fetch posts once when screen loads (using real location)
@@ -62,7 +59,7 @@ fun FeedScreen(
             },
             modifier = modifier
                 .fillMaxSize()
-                .padding(horizontal = 8.dp)
+                .padding(paddingValues)
         ) {
             when {
                 uiState.errorMessage != null -> {
@@ -116,11 +113,10 @@ fun PostItem(post: Post) {
         modifier = Modifier
             .fillMaxWidth()
             .clickable {
-                Log.d("FeedScreen", "Post tapped: ${post.id}") // add this line
+                Log.d("FeedScreen", "Post tapped: ${post.id}")
                 val intent = Intent(context, PostDetailActivity::class.java)
-                intent.putExtra("postId", post.id) // make sure ID type matches
+                intent.putExtra("postId", post.id)
                 context.startActivity(intent)
-
             },
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
@@ -150,4 +146,3 @@ fun PostItem(post: Post) {
         }
     }
 }
-
