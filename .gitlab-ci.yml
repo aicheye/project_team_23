@@ -3,7 +3,7 @@ stages:
 
 backend_test:
   stage: test
-  image: python:3.11
+  image: python:3.12
   script:
     - cd CampusYap-Backend
     - pip install -r requirements.txt
@@ -23,11 +23,13 @@ backend_test:
 android_test:
   stage: test
   image: mobiledevops/android-sdk-image:latest
+  variables:
+    GRADLE_USER_HOME: "$CI_PROJECT_DIR/.gradle"
   before_script:
     - apt-get update && apt-get install -y wget unzip
   script:
     - cd CampusYap
-    - ./gradlew testDebugUnitTest
+    - ./gradlew --no-daemon --refresh-dependencies testDebugUnitTest
     - mkdir -p docs/test_reports/android
     - cp -r app/build/reports/tests/* docs/test_reports/android/ || true
     - cp -r app/build/test-results/* docs/test_reports/android/ || true
