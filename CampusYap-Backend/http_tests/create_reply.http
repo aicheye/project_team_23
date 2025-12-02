@@ -1,8 +1,0 @@
-POST http://localhost:5000/api/reply/31646a2c824043a1bc137d91df2d2655
-Content-Type: application/json
-Authorization: Bearer device-uuid-1
-
-{
-  "anon_id": "000000000000000000",
-  "content": "This is a test reply."
-}
