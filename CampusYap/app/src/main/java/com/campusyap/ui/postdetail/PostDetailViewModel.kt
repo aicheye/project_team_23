@@ -22,12 +22,11 @@ data class PostDetailUIState(
 )
 
 class PostDetailViewModel(
-    application: Application,
-    private val preferencesManager: PreferencesManager = PreferencesManager(application.applicationContext)
+    application: Application
 ) : AndroidViewModel(application) {
 
-    // Secondary constructor for default AndroidViewModelFactory
-    constructor(application: Application) : this(application, PreferencesManager(application.applicationContext))
+    // Initialize PreferencesManager inside the class so the ViewModel has a single-arg constructor
+    private val preferencesManager: PreferencesManager = PreferencesManager(application.applicationContext)
 
     private val _uiState = MutableStateFlow(PostDetailUIState(isLoading = true))
     val uiState: StateFlow<PostDetailUIState> = _uiState
@@ -57,7 +56,7 @@ class PostDetailViewModel(
                             ),
                             isLoading = false
                         )
-                        Log.d("PostDetailVM", "Loaded post ${postDto.id}")
+                        Log.d("PostDetailVM", "Loaded post ${'$'}{postDto.id}")
                     } else {
                         _uiState.value = _uiState.value.copy(
                             errorMessage = "Post not found",
@@ -67,14 +66,14 @@ class PostDetailViewModel(
                     }
                 } else {
                     _uiState.value = _uiState.value.copy(
-                        errorMessage = "Failed to load post: ${response.code()}",
+                        errorMessage = "Failed to load post: ${'$'}{response.code()}",
                         isLoading = false
                     )
-                    Log.w("PostDetailVM", "Error response: ${response.code()}")
+                    Log.w("PostDetailVM", "Error response: ${'$'}{response.code()}")
                 }
 
             } catch (e: Exception) {
-                Log.e("PostDetailVM", "Exception loading post: ${e.message}", e)
+                Log.e("PostDetailVM", "Exception loading post: ${'$'}{e.message}", e)
                 _uiState.value = _uiState.value.copy(
                     errorMessage = e.message ?: "Failed to load post",
                     isLoading = false
@@ -103,15 +102,15 @@ class PostDetailViewModel(
                         )
                     }
                     _uiState.value = _uiState.value.copy(replies = replies)
-                    Log.d("PostDetailVM", "Loaded ${replies.size} replies for post $postId")
+                    Log.d("PostDetailVM", "Loaded ${'$'}{replies.size} replies for post $postId")
                 } else {
                     _uiState.value = _uiState.value.copy(
-                        errorMessage = "Failed to load replies: ${response.code()}"
+                        errorMessage = "Failed to load replies: ${'$'}{response.code()}"
                     )
-                    Log.w("PostDetailVM", "Error response loading replies: ${response.code()}")
+                    Log.w("PostDetailVM", "Error response loading replies: ${'$'}{response.code()}")
                 }
             } catch (e: Exception) {
-                Log.e("PostDetailVM", "Exception loading replies: ${e.message}", e)
+                Log.e("PostDetailVM", "Exception loading replies: ${'$'}{e.message}", e)
                 _uiState.value = _uiState.value.copy(
                     errorMessage = e.message ?: "Failed to load replies"
                 )

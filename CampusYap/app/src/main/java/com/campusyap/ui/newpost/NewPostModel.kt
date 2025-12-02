@@ -3,13 +3,11 @@ package com.campusyap.ui.newpost
 import android.app.Application
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
-import androidx.lifecycle.viewModelScope
 import com.campusyap.data.api.RetrofitInstance
 import com.campusyap.data.model.CreatePostRequest
 import com.campusyap.data.preferences.PreferencesManager
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.launch
 
 data class NewPostUIState(
     val content: String = "",
@@ -19,9 +17,11 @@ data class NewPostUIState(
 )
 
 class NewPostViewModel(
-    application: Application,
-    private val preferencesManager: PreferencesManager = PreferencesManager(application.applicationContext)
+    application: Application
 ) : AndroidViewModel(application) {
+
+    // Initialize PreferencesManager inside the class so the ViewModel has a single-arg constructor
+    private val preferencesManager: PreferencesManager = PreferencesManager(application.applicationContext)
 
     private val _uiState = MutableStateFlow(NewPostUIState())
     val uiState: StateFlow<NewPostUIState> = _uiState
