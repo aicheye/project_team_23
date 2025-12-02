@@ -2,6 +2,7 @@ from flask import request, jsonify, current_app
 from sqlalchemy import text
 from .services import (
     authenticate,
+    RateLimitExceeded,
     create_verification_record,
     send_verification_email,
     confirm_token,
@@ -12,7 +13,7 @@ from .services import (
     create_reply,
     get_replies_for_post,
     create_or_update_vote,
-    create_flag, 
+    create_flag,
     haversine_float
 )
 from .models import db
@@ -222,6 +223,9 @@ def init_routes(app):
         if not (-90 <= latitude <= 90) or not (-180 <= longitude <= 180):
             return jsonify({"error": "Invalid coordinates"}), 400
 
+        # TODO: Validate location within campus radius (Sprint 2)
+        # For now, accept all coordinates
+
         try:
             post = create_post(device_id, content, latitude, longitude)
 
@@ -248,9 +252,13 @@ def init_routes(app):
 
             # ORIGINAL LINE (kept to respect “don’t change existing code”)
             return jsonify({"error": str(ve)}), 400
-
+        except RateLimitExceeded as rle:
+            response = jsonify({"error": rle.message})
+            response.headers['Retry-After'] = str(rle.retry_after)
+            return response, 429
         except Exception as e:
             return jsonify({"error": f"Failed to create post: {str(e)}"}), 500
+
 
 
     # --- ADDED ROUTE ---
@@ -408,7 +416,10 @@ def init_routes(app):
                     "created_at": reply.created_at.isoformat()
                 }
             }), 201
-
+        except RateLimitExceeded as rle:
+            response = jsonify({"error": rle.message})
+            response.headers['Retry-After'] = str(rle.retry_after)
+            return response, 429
         except Exception as e:
             return jsonify({"error": f"Failed to create reply: {str(e)}"}), 500
 
@@ -469,16 +480,22 @@ def init_routes(app):
         if 'vote_type' not in data:
             return jsonify({"error": "Missing vote_type"}), 400
 
+        anon_id = device_id
         vote_type = data['vote_type']
 
         if not isinstance(vote_type, bool):
             return jsonify({"error": "vote_type must be true or false"}), 400
 
         try:
-            score = create_or_update_vote(post_id, device_id, vote_type)
+            score = create_or_update_vote(post_id, anon_id, vote_type)
 
             if score is None:
                 return jsonify({"error": "Post not found"}), 404
+
+            post = get_post_by_id(post_id)
+
+            if score <= -5:
+                post.hidden = 1
 
             return jsonify({
                 "message": "Vote recorded",

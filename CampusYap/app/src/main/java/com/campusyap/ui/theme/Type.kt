@@ -1,4 +1,4 @@
-package com.example.campusyap.ui.theme
+package com.campusyap.ui.theme
 
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle

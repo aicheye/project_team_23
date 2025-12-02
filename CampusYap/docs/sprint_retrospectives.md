@@ -129,3 +129,61 @@
 ---
 
 **Overall Sprint Rating:** ⭐⭐⭐ (3/5) 
+
+## Sprint Info
+- **Sprint:** [#3] | **Dates:** Nov 19 - Nov 25 | **Retrospective Date:** Nov 25
+- **Team:** [Names of attendees]
+- **Facilitator:** [Name]
+
+---
+
+## Sprint Summary
+
+| Metric | Planned | Actual |
+|--------|---------|--------|
+| Story Points | 40 | 7 |
+| User Stories | 11 | 2 |
+| Velocity | 40/week | 7/week |
+
+**Sprint Goal:** Working Feed
+**Goal Achieved:** [X] Yes [ ] Partially [ ] No
+
+---
+
+## What Went Well 🎉
+1. Feed works
+2. 
+3. 
+
+---
+
+## What Didn't Go Well 🤔
+1. Many stories to do
+2. 
+3. 
+
+---
+
+## Action Items 💡
+
+| Action | Owner | Priority | Due Date |
+|--------|-------|----------|----------|
+| complete outsanding user stories| All |  0| Dec 2 |
+| review and merge completed story branches | All | 0 | Dec 2 |
+
+---
+
+## Key Learnings
+- Android dev really sucks
+- 
+
+---
+
+## Next Sprint
+- **Focus:** Finish stories
+- **Estimated Points:** 50+
+- **Action Items Carry-over:** 2
+
+---
+
+**Overall Sprint Rating:** ⭐⭐
