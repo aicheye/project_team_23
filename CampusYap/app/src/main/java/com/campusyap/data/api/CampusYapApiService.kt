@@ -35,8 +35,8 @@ interface CampusYapApiService {
     @GET("/api/posts")
     suspend fun getPosts(
         @Header("Authorization") authorization: String,
-        @Query("lat") lat: Double,
-        @Query("lon") lon: Double
+        @Query("lat") lat: Double?,
+        @Query("lon") lon: Double?
     ): Response<PostsResponse>
 
     // Fetch a single post by ID

@@ -25,29 +25,32 @@ import androidx.activity.ComponentActivity
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-@Preview
 fun FeedScreen(
     modifier: Modifier = Modifier,
     scaffoldPadding: PaddingValues = PaddingValues(),
-    feedViewModel: FeedViewModel = viewModel()
+    feedViewModel: FeedViewModel = viewModel(),
+    lat: Double?,
+    lon: Double?
 ) {
     val uiState by feedViewModel.uiState.collectAsState()
     val isRefreshing = uiState.isLoading
 
     val pullRefreshState = rememberPullToRefreshState()
 
-    LaunchedEffect(Unit) {
-        feedViewModel.refreshPosts()
+    // Fetch posts once when screen loads (using real location)
+    LaunchedEffect(lat, lon) {
+        feedViewModel.refreshPosts(lat = lat, lon = lon)
     }
 
     Box(
-        modifier = modifier
-            .fillMaxSize()
+        modifier = modifier.fillMaxSize()
     ) {
         PullToRefreshBox(
             isRefreshing = isRefreshing,
             state = pullRefreshState,
-            onRefresh = { feedViewModel.refreshPosts(lat = 43.4723, lon = -80.5449) },
+            onRefresh = {
+                feedViewModel.refreshPosts(lat = lat, lon = lon)
+            },
             indicator = {
                 Indicator(
                     modifier = Modifier.align(Alignment.TopCenter),
@@ -61,20 +64,23 @@ fun FeedScreen(
                 .fillMaxSize()
                 .padding(horizontal = 8.dp)
         ) {
-            Log.wtf("Loog", "Rendering FeedScreen")
             when {
                 uiState.errorMessage != null -> {
-                    Text(
-                        text = uiState.errorMessage ?: "",
-                        modifier = Modifier.align(Alignment.Center)
-                    )
+                    uiState.errorMessage?.let { error ->
+                        Text(
+                            text = error,
+                            modifier = Modifier.align(Alignment.Center)
+                        )
+                    }
                 }
+
                 uiState.posts.isEmpty() && !isRefreshing -> {
                     Text(
                         text = "No posts nearby",
                         modifier = Modifier.align(Alignment.Center)
                     )
                 }
+
                 else -> {
                     val layoutDirection = LocalLayoutDirection.current
                     val startPadding = scaffoldPadding.calculateStartPadding(layoutDirection)
