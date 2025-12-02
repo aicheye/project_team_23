@@ -26,11 +26,14 @@ class PostRepository(
                 Log.d("PostRepository", "Using deviceId=$deviceId")
                 Log.d("PostRepository", "Authorization header=$authHeader")
 
-                val response = apiService.getPosts(authHeader, lat, lon)
+                // Use the RetrofitInstance.api at call-time so tests that swap the base URL
+                // (via RetrofitInstance.setBaseUrl) are respected even if repositories/viewmodels
+                // were constructed earlier.
+                val response = com.campusyap.data.api.RetrofitInstance.api.getPosts(authHeader, lat, lon)
 
                 if (!response.isSuccessful) {
                     val code = response.code()
-                    val errorBody = try { response.errorBody()?.string() } catch (e: Exception) { "<unable to read>" }
+                    val errorBody = try { response.errorBody()?.string() } catch (_: Exception) { "<unable to read>" }
                     Log.d("PostRepository", "Response not successful: $code; errorBody=$errorBody")
                     return@withContext Result.failure(Exception("HTTP $code"))
                 }

@@ -26,6 +26,7 @@ This document outlines the testing strategy for the CampusYap application, cover
     *   Mockito & Mockito-Kotlin for mocking
     *   Android built-in code coverage (via Gradle)
     *   Custom Gradle tasks for automated report generation
+    *   MockWebServer (for instrumentation tests) to stub backend responses reliably
 *   **Types:**
     *   **Unit Tests:** Testing business logic in ViewModels and Repositories
         *   Located in: `app/src/test/java/`
@@ -33,13 +34,10 @@ This document outlines the testing strategy for the CampusYap application, cover
     *   **UI Tests:** Testing screen rendering and user interactions
         *   Located in: `app/src/androidTest/java/`
         *   Run with: `./gradlew connectedAndroidTest` (requires device/emulator)
-*   **Report Generation:**
-    *   **Automated:** Run `./gradlew generateTestReports` or `./gradlew testWithReports`
-    *   **Outputs:**
-        *   HTML Test Reports: `docs/android/test-report/index.html`
-        *   HTML Coverage Reports: `docs/android/coverage-report/index.html`
-        *   Coverage XML: `docs/android/coverage.xml` (for CI/CD integration)
-    *   **Build Reports:** Raw reports also available in `app/build/reports/`
+    *   **Instrumentation verification tests (new):**
+        *   Located in: `app/src/androidTest/java/com/campusyap/ui/verification/`
+        *   These end-to-end Compose + instrumentation tests exercise the full verification flow (email entry -> token entry -> success) and mock the backend using MockWebServer. They target the `VerificationFlow`, `VerificationViewModel` behaviour via UI interactions.
+        *   Run with: `./gradlew connectedDebugAndroidTest` or the new convenience task `./gradlew generateInstrumentationReports` (copies results to `docs/test_reports/android_instrumentation/`).
 
 ## 4. Test Environment
 *   **CI/CD:** GitLab CI
@@ -62,6 +60,18 @@ This document outlines the testing strategy for the CampusYap application, cover
 ```bash
 cd CampusYap
 ./gradlew generateTestReports
+```
+
+**Run instrumentation tests + copy instrumentation reports (requires device/emulator):**
+```bash
+cd CampusYap
+./gradlew generateInstrumentationReports
+```
+
+**Run both unit + instrumentation and generate all reports:**
+```bash
+cd CampusYap
+./gradlew testWithAllReports
 ```
 
 **Backend - Run tests with reports:**
@@ -152,4 +162,3 @@ xdg-open docs/test_reports/python/htmlcov/index.html
 *   Add performance benchmarking tests
 *   Integrate mutation testing
 *   Add E2E tests for critical user journeys
-

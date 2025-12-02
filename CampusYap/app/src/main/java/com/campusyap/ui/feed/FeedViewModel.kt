@@ -13,7 +13,7 @@ import kotlinx.coroutines.launch
 
 class FeedViewModel(
     application: Application,
-    private val repository: PostRepository = PostRepository(RetrofitInstance.apiService, PreferencesManager(application.applicationContext))
+    private val repository: PostRepository = PostRepository(RetrofitInstance.api, PreferencesManager(application.applicationContext))
 ) : AndroidViewModel(application) {
 
     // Secondary constructor that takes only Application so the default AndroidViewModelFactory
@@ -21,7 +21,7 @@ class FeedViewModel(
     // can successfully instantiate this ViewModel.
     constructor(application: Application) : this(
         application,
-        PostRepository(RetrofitInstance.apiService, PreferencesManager(application.applicationContext))
+        PostRepository(RetrofitInstance.api, PreferencesManager(application.applicationContext))
     )
 
     private val _uiState = MutableStateFlow(FeedUIState())

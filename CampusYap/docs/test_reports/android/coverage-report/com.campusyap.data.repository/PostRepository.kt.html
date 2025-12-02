@@ -36,9 +36,9 @@ import kotlinx.coroutines.withContext
                 }
 
 <span class="fc" id="L38">                val body = response.body()</span>
-<span class="pc bpc" id="L39" title="1 of 2 branches missed.">                if (body == null) {</span>
-<span class="nc" id="L40">                    Log.d(&quot;PostRepository&quot;, &quot;Response body is null&quot;)</span>
-<span class="nc" id="L41">                    return@withContext Result.failure(Exception(&quot;Empty response&quot;))</span>
+<span class="fc bfc" id="L39" title="All 2 branches covered.">                if (body == null) {</span>
+<span class="fc" id="L40">                    Log.d(&quot;PostRepository&quot;, &quot;Response body is null&quot;)</span>
+<span class="fc" id="L41">                    return@withContext Result.failure(Exception(&quot;Empty response&quot;))</span>
                 }
 
 <span class="fc" id="L44">                val posts = body.posts.map { dto: PostDto -&gt;</span>
@@ -53,9 +53,9 @@ import kotlinx.coroutines.withContext
 
 <span class="fc" id="L54">                Result.success(posts)</span>
 
-<span class="nc" id="L56">            } catch (e: Exception) {</span>
-<span class="nc" id="L57">                Log.e(&quot;PostRepository&quot;, &quot;Failed to fetch posts&quot;, e)</span>
-<span class="pc" id="L58">                Result.failure(e)</span>
+<span class="fc" id="L56">            } catch (e: Exception) {</span>
+<span class="fc" id="L57">                Log.e(&quot;PostRepository&quot;, &quot;Failed to fetch posts&quot;, e)</span>
+<span class="fc" id="L58">                Result.failure(e)</span>
 <span class="fc" id="L59">            }</span>
         }
     }

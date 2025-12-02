@@ -99,9 +99,13 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.mockito.core)
     testImplementation(libs.mockito.kotlin)
+    // MockWebServer available for JVM tests as well (aids static analysis / IDE)
+    testImplementation("com.squareup.okhttp3:mockwebserver:4.11.0")
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation("androidx.compose.ui:ui-test-junit4:1.9.5")
+    // MockWebServer for instrumentation tests
+    androidTestImplementation("com.squareup.okhttp3:mockwebserver:4.11.0")
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 }
@@ -109,7 +113,7 @@ dependencies {
 // Custom task to generate unified test and coverage reports in docs/android
 tasks.register("generateTestReports") {
     group = "reporting"
-    description = "Generates HTML test reports and coverage reports in docs/android"
+    description = "Generates HTML test reports and coverage reports in docs/android (unit tests only)"
 
     dependsOn("testDebugUnitTest", "createDebugUnitTestCoverageReport")
 
@@ -163,10 +167,95 @@ tasks.register("generateTestReports") {
     }
 }
 
-// Add a task alias for convenience
-tasks.register("testWithReports") {
-    group = "verification"
-    description = "Runs all tests and generates reports in docs/android (alias for generateTestReports)"
-    dependsOn("generateTestReports")
+// Task to generate instrumentation (connected) test reports and coverage and copy to docs/test_reports/android_instrumentation
+tasks.register("generateInstrumentationReports") {
+    group = "reporting"
+    description = "Runs connected instrumentation tests, generates coverage, and copies outputs to docs/test_reports/android_instrumentation"
+
+    // Running connectedAndroidTest requires a device/emulator; createDebugAndroidTestCoverageReport may be produced by the Android Gradle plugin
+    dependsOn("connectedDebugAndroidTest")
+    // Some AGP versions provide a createDebugAndroidTestCoverageReport task; include a soft dependency by name if present in the project.
+    // We'll attempt to run it if the task exists at runtime.
+
+    doLast {
+        val docsInstrDir = File(project.rootDir, "docs/test_reports/android_instrumentation")
+        if (!docsInstrDir.exists()) {
+            docsInstrDir.mkdirs()
+        }
+
+        val buildDir = layout.buildDirectory.get().asFile
+
+        // Copy instrumentation test results (connected)
+        val instrResultsSource = File(buildDir, "outputs/androidTest-results/connected")
+        val instrResultsDest = File(docsInstrDir, "test-results")
+        if (instrResultsSource.exists()) {
+            copy {
+                from(instrResultsSource)
+                into(instrResultsDest)
+            }
+            println("✓ Instrumentation test results copied to: ${instrResultsDest.absolutePath}")
+        }
+
+        // Copy connected coverage reports (location may vary across AGP versions)
+        val possibleCoverageDirs = listOf(
+            File(buildDir, "reports/coverage/connected/debug"),
+            File(buildDir, "reports/coverage/connected")
+        )
+
+        val coverageReportDest = File(docsInstrDir, "coverage-report")
+        var foundCoverage = false
+        for (src in possibleCoverageDirs) {
+            if (src.exists()) {
+                copy {
+                    from(src)
+                    into(coverageReportDest)
+                }
+                println("✓ Instrumentation coverage copied from ${src.absolutePath} to ${coverageReportDest.absolutePath}")
+                foundCoverage = true
+                break
+            }
+        }
+
+        // Copy coverage XML if present
+        val possibleXmls = listOf(
+            File(buildDir, "reports/coverage/connected/debug/report.xml"),
+            File(buildDir, "reports/coverage/connected/report.xml")
+        )
+        for (xml in possibleXmls) {
+            if (xml.exists()) {
+                copy {
+                    from(xml)
+                    into(docsInstrDir)
+                    rename { "coverage.xml" }
+                }
+                println("✓ Instrumentation coverage XML copied to: ${File(docsInstrDir, "coverage.xml").absolutePath}")
+                break
+            }
+        }
+
+        if (!foundCoverage) {
+            println("! No instrumentation coverage report found in expected locations. Ensure AGP generated coverage HTML and XML.")
+        }
+
+        println("\n========================================")
+        println("Instrumentation Reports Generated Successfully!")
+        println("========================================")
+        println("View instrumentation test results: file://${instrResultsDest.absolutePath}")
+        println("View instrumentation coverage report (if available): file://${coverageReportDest.absolutePath}/index.html")
+        println("========================================\n")
+    }
 }
 
+// Add a task alias to run both unit and instrumentation reporting tasks
+tasks.register("testWithAllReports") {
+    group = "verification"
+    description = "Runs unit tests + instrumentation tests (connected) and generates reports in docs/test_reports/*"
+    dependsOn("generateTestReports", "generateInstrumentationReports")
+}
+
+// Add a convenience task alias for backward compatibility
+tasks.register("testWithReports") {
+    group = "verification"
+    description = "Runs unit tests and generates reports in docs/test_reports/android (alias for generateTestReports)"
+    dependsOn("generateTestReports")
+}

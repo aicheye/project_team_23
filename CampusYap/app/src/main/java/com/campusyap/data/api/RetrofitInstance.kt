@@ -28,19 +28,54 @@ object RetrofitInstance {
         .retryOnConnectionFailure(true)
         .build()
 
-    private const val BASE_URL = "http://10.0.2.2:5000/"
-    // change to 10.0.2.2:5000 on some Android emulators
+    // Default base URL used in normal runs. Tests can override via `setBaseUrl`.
+    @Volatile
+    private var baseUrl: String = "http://10.0.2.2:5000/"
 
-    val retrofit: Retrofit by lazy {
-        Retrofit.Builder()
-            .baseUrl(BASE_URL)
+    @Volatile
+    private var retrofit: Retrofit = buildRetrofit(baseUrl)
+
+    @Volatile
+    private var apiService: CampusYapApiService = retrofit.create(CampusYapApiService::class.java)
+
+    private fun buildRetrofit(url: String): Retrofit {
+        // Diagnostic log to confirm which base URL is being used when building Retrofit
+        Log.d("RetrofitInstance", "buildRetrofit - baseUrl=$url")
+        return Retrofit.Builder()
+            .baseUrl(url)
             .client(okHttpClient)
             .addConverterFactory(GsonConverterFactory.create())
             .build()
     }
 
-    val apiService: CampusYapApiService by lazy {
-        retrofit.create(CampusYapApiService::class.java)
+    /**
+     * Replace the base URL at runtime and rebuild Retrofit + API service.
+     * Intended for tests (instrumentation) to point to MockWebServer.
+     */
+    @Synchronized
+    fun setBaseUrl(url: String) {
+        if (!url.endsWith("/")) {
+            baseUrl = url + "/"
+        } else {
+            baseUrl = url
+        }
+        Log.d("RetrofitInstance", "setBaseUrl -> $baseUrl")
+        retrofit = buildRetrofit(baseUrl)
+        apiService = retrofit.create(CampusYapApiService::class.java)
+        Log.d("RetrofitInstance", "Retrofit rebuilt; apiService recreated")
     }
-}
 
+    fun getBaseUrl(): String = baseUrl
+
+    fun getRetrofit(): Retrofit = retrofit
+
+    fun getApiService(): CampusYapApiService = apiService
+
+    // Backwards-compatible lazy vals for callers expecting these names
+    // (small wrappers to the mutable instances above)
+    val retrofitInstance: Retrofit
+        get() = getRetrofit()
+
+    val api: CampusYapApiService
+        get() = getApiService()
+}

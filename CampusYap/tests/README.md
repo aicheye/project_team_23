@@ -58,10 +58,26 @@ This command will:
 5. Copy coverage XML to `docs/android/coverage.xml`
 
 #### Run Instrumentation Tests (requires device/emulator)
+
+The project includes instrumentation tests that exercise full flows and hit a mocked backend via MockWebServer. These tests live in `app/src/androidTest/`.
+
+Run connected instrumentation tests and copy results to the documentation folder:
+
 ```bash
 cd CampusYap
-./gradlew connectedAndroidTest
+./gradlew generateInstrumentationReports
 ```
+
+This will run `connectedDebugAndroidTest` (requires an emulator or connected device) and then copy test results and coverage (if generated) to `docs/test_reports/android_instrumentation/`.
+
+To run both unit tests and instrumentation tests and copy their reports:
+
+```bash
+cd CampusYap
+./gradlew testWithAllReports
+```
+
+Instrumentation tests use `MockWebServer` to stub backend responses and `RetrofitInstance.setBaseUrl(...)` is called by tests to point the app to the mock server. If you need to write more instrumentation tests, follow the existing patterns in `app/src/androidTest/java/com/campusyap/`.
 
 ### Backend Tests
 
@@ -151,7 +167,7 @@ class MyViewModelTest {
 }
 ```
 
-### Android UI Tests
+### Android UI / Instrumentation Tests (new)
 
 1. Create test files in `app/src/androidTest/java/com/campusyap/`
 2. Use Compose Test or Espresso
@@ -195,4 +211,3 @@ Test reports are automatically generated in CI/CD pipelines and stored in:
 - [Mockito Documentation](https://site.mockito.org/)
 - [Android Testing Guide](https://developer.android.com/training/testing)
 - [pytest Documentation](https://docs.pytest.org/)
-

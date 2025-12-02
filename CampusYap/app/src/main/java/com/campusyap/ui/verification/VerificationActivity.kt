@@ -21,7 +21,7 @@ class VerificationActivity : ComponentActivity() {
 
         // Initialize dependencies
         val preferencesManager = PreferencesManager(applicationContext)
-        val repository = VerificationRepository(RetrofitInstance.apiService)
+        val repository = VerificationRepository(RetrofitInstance.api)
         viewModel = VerificationViewModel(repository, preferencesManager)
 
         setContent {

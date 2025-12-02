@@ -1,4 +1,3 @@
-
 # Test Reports
 
 This file points to where test reports are stored for the repository and how to view or regenerate them.
@@ -10,6 +9,7 @@ This file points to where test reports are stored for the repository and how to 
 - **Android app (CampusYap):** 
   - **Automatic reports:** `./docs/android/` — contains HTML test reports and coverage reports generated automatically
   - **Build reports:** `CampusYap/app/build/reports/` — raw build output (unit test reports in `tests/` subfolders and instrumentation/connected test reports)
+  - **Note:** The Android reports in `./docs/android/` DO NOT contain instrumentation test reports, only unit test reports (their coverage only represents logic tests).
 
 ## How to View Reports
 
@@ -122,3 +122,53 @@ Quick view (open locally):
 xdg-open CampusYap/docs/test_reports/python/pytest_report.html
 xdg-open CampusYap/docs/test_reports/python/htmlcov/index.html
 ```
+
+---
+
+## Latest Android test run (summary)
+
+Location: `CampusYap/docs/android/`
+
+- Coverage: **14%** (unit tests only, excludes instrumentation tests)
+- Tests: **20** passed, **0** failed
+- Coverage breakdown (modules):
+	- `com.campusyap.ui.verification` — 10%
+    - `com.campusyap.ui.feed` — 19%
+    - `com.campusyap.ui.theme` — 0%
+    - `com.campusyap.data.preferences` — 6%
+    - `com.campusyap.data.api` — 0%
+    - `com.campusyap.data.repository` — 97%
+    - `com.campusyap.data.model` — 73%
+    - `com.campusyap.utils` — 88%
+
+- Reports generated:
+    - HTML Test Report: `CampusYap/docs/android/test-report/` (open `index.html`)
+	- HTML Coverage Report: `CampusYap/docs/android/coverage-report/` (open `index.html`)
+	- Coverage XML: `CampusYap/docs/android/coverage.xml`
+
+### Instrumentation (connected) Android Reports
+
+- Reports generated for instrumentation tests are copied to `docs/test_reports/android_instrumentation/`.
+  - Test results: `docs/test_reports/android_instrumentation/test-results/` (contains connected device folders and JUnit XMLs)
+  - Coverage HTML: `docs/test_reports/android_instrumentation/coverage-report/index.html` (if AGP generated coverage)
+  - Coverage XML: `docs/test_reports/android_instrumentation/coverage.xml`
+
+To run unit tests and generate their reports (unchanged):
+```bash
+cd CampusYap
+./gradlew generateTestReports
+```
+
+To run instrumentation tests on a connected device/emulator and copy instrumentation reports:
+```bash
+cd CampusYap
+./gradlew generateInstrumentationReports
+```
+
+To run both unit + instrumentation test runs (requires a connected device/emulator):
+```bash
+cd CampusYap
+./gradlew testWithAllReports
+```
+
+Note: instrumentation tests require an emulator or device. If coverage HTML is not generated for the instrumentation run your AGP version may not expose the coverage task; check the Gradle output for paths under `build/reports/coverage/connected`.
