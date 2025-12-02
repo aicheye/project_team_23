@@ -23,9 +23,6 @@ android_test:
   image: mobiledevops/android-sdk-image:latest
   before_script:
     - apt-get update && apt-get install -y wget unzip
-    # Setup Android SDK (Simplified for example, usually use a pre-built image)
-    # For this file, I will assume the runner has Android SDK or use a docker image that has it.
-    # Using a common android docker image:
   script:
     - cd CampusYap
     - ./gradlew testDebugUnitTest
