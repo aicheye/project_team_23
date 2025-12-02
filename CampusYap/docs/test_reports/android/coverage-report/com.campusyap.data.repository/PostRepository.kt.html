@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PostRepository.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=0;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">debug</a> &gt; <a href="index.source.html" class="el_package">com.campusyap.data.repository</a> &gt; <span class="el_source">PostRepository.kt</span></div><h1>PostRepository.kt</h1><pre class="source lang-java linenums">package com.campusyap.data.repository
+
+import android.util.Log
+import com.campusyap.data.api.CampusYapApiService
+import com.campusyap.data.model.PostDto
+import com.campusyap.ui.feed.Post
+import com.campusyap.utils.formatRelativeTime
+import com.campusyap.data.preferences.PreferencesManager
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+<span class="fc" id="L12">class PostRepository(</span>
+<span class="fc" id="L13">    private val apiService: CampusYapApiService,</span>
+<span class="fc" id="L14">    private val preferencesManager: PreferencesManager</span>
+) {
+
+    suspend fun getPosts(lat: Double, lon: Double): Result&lt;List&lt;Post&gt;&gt; {
+<span class="fc" id="L18">        Log.d(&quot;PostRepository&quot;, &quot;Fetching posts…&quot;)</span>
+
+<span class="fc" id="L20">        return withContext(Dispatchers.IO) {</span>
+<span class="fc" id="L21">            try {</span>
+<span class="fc" id="L22">                val deviceId = preferencesManager.getOrCreateDeviceId()</span>
+<span class="fc" id="L23">                val authHeader = &quot;Bearer $deviceId&quot;</span>
+
+                // Detailed debug logs to help diagnose 401 / crash
+<span class="fc" id="L26">                Log.d(&quot;PostRepository&quot;, &quot;Using deviceId=$deviceId&quot;)</span>
+<span class="fc" id="L27">                Log.d(&quot;PostRepository&quot;, &quot;Authorization header=$authHeader&quot;)</span>
+
+<span class="fc" id="L29">                val response = apiService.getPosts(authHeader, lat, lon)</span>
+
+<span class="fc bfc" id="L31" title="All 2 branches covered.">                if (!response.isSuccessful) {</span>
+<span class="fc" id="L32">                    val code = response.code()</span>
+<span class="pc bpc" id="L33" title="1 of 2 branches missed.">                    val errorBody = try { response.errorBody()?.string() } catch (e: Exception) { &quot;&lt;unable to read&gt;&quot; }</span>
+<span class="fc" id="L34">                    Log.d(&quot;PostRepository&quot;, &quot;Response not successful: $code; errorBody=$errorBody&quot;)</span>
+<span class="fc" id="L35">                    return@withContext Result.failure(Exception(&quot;HTTP $code&quot;))</span>
+                }
+
+<span class="fc" id="L38">                val body = response.body()</span>
+<span class="pc bpc" id="L39" title="1 of 2 branches missed.">                if (body == null) {</span>
+<span class="nc" id="L40">                    Log.d(&quot;PostRepository&quot;, &quot;Response body is null&quot;)</span>
+<span class="nc" id="L41">                    return@withContext Result.failure(Exception(&quot;Empty response&quot;))</span>
+                }
+
+<span class="fc" id="L44">                val posts = body.posts.map { dto: PostDto -&gt;</span>
+<span class="fc" id="L45">                    Post(</span>
+<span class="fc" id="L46">                        id = dto.id,</span>
+<span class="fc" id="L47">                        content = dto.content,</span>
+<span class="fc" id="L48">                        timeAgo = formatRelativeTime(dto.created_at),</span>
+<span class="fc" id="L49">                        replyCount = dto.reply_count,</span>
+<span class="fc" id="L50">                        score = dto.score</span>
+<span class="fc" id="L51">                    )</span>
+                }
+
+<span class="fc" id="L54">                Result.success(posts)</span>
+
+<span class="nc" id="L56">            } catch (e: Exception) {</span>
+<span class="nc" id="L57">                Log.e(&quot;PostRepository&quot;, &quot;Failed to fetch posts&quot;, e)</span>
+<span class="pc" id="L58">                Result.failure(e)</span>
+<span class="fc" id="L59">            }</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span>Generated by the Android Gradle plugin 8.9.1</div></body></html>

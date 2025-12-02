@@ -40,7 +40,6 @@ android_test:
     - export ANDROID_SDK_ROOT="$CI_PROJECT_DIR/android-sdk" ANDROID_HOME="$CI_PROJECT_DIR/android-sdk"
     - export PATH="$ANDROID_SDK_ROOT/cmdline-tools/latest/bin:$ANDROID_SDK_ROOT/platform-tools:$ANDROID_SDK_ROOT/emulator:$PATH"
     - mkdir -p "$ANDROID_SDK_ROOT" "$ANDROID_SDK_ROOT/cmdline-tools"
-    # Ensure cmdline-tools are present (sdkmanager lives here)
     - |
       if [ ! -x "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" ]; then
         echo "Installing Android cmdline-tools..."
@@ -50,13 +49,11 @@ android_test:
         unzip -q "${CMD_TOOLS_ZIP}" -d "$ANDROID_SDK_ROOT/cmdline-tools"
         mv "$ANDROID_SDK_ROOT/cmdline-tools/cmdline-tools" "$ANDROID_SDK_ROOT/cmdline-tools/latest"
       fi
-    # Accept Android SDK licenses to prevent interactive prompts
     - yes | sdkmanager --sdk_root="$ANDROID_SDK_ROOT" --licenses || true
-    # Ensure platform and build-tools for API 35 are installed for builds/tests
     - sdkmanager --sdk_root="$ANDROID_SDK_ROOT" --install "platforms;android-35" "build-tools;35.0.0" || true
   script:
     - cd CampusYap
-    - ./gradlew --no-daemon --refresh-dependencies --stacktrace testDebugUnitTest
+    - ./gradlew --no-daemon --refresh-dependencies --stacktrace generateTestReports
     - mkdir -p docs/test_reports/android
     - cp -r app/build/reports/tests/* docs/test_reports/android/ || true
     - cp -r app/build/test-results/* docs/test_reports/android/ || true

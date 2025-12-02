@@ -39,10 +39,11 @@ class PostRepositoryTest {
         val deviceId = "test_device_id"
         val authHeader = "Bearer $deviceId"
         val mockPosts = listOf(
-            PostDto("1", "Content 1", 43.47, -80.54, 10, 2, "2023-10-01T12:00:00Z"),
-            PostDto("2", "Content 2", 43.47, -80.54, 5, 0, "2023-10-01T13:00:00Z")
+            // PostDto(id: String, content: String, created_at: String, reply_count: Int, score: Int)
+            PostDto("1", "Content 1", "2023-10-01T12:00:00Z", 10, 2),
+            PostDto("2", "Content 2", "2023-10-01T13:00:00Z", 5, 0)
         )
-        val mockResponse = PostsResponse(mockPosts, 2, "hot", 20, 0)
+        val mockResponse = PostsResponse(mockPosts)
 
         `when`(preferencesManager.getOrCreateDeviceId()).thenReturn(deviceId)
         `when`(apiService.getPosts(authHeader, lat, lon)).thenReturn(Response.success(mockResponse))
