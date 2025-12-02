@@ -85,9 +85,11 @@ class Post(db.Model):
         CheckConstraint('score >= -1000 AND score <= 1000', name='score_bounds'),
         CheckConstraint('latitude >= -90 AND latitude <= 90', name='latitude_bounds'),
         CheckConstraint('longitude >= -180 AND longitude <= 180', name='longitude_bounds'),
-        Index('idx_location', 'latitude', 'longitude'),  # Index for geolocation query in UC-2
-        Index('idx_created_at', 'created_at'),  # Index for sorting by time
-        Index('idx_score', 'score'),
+        
+        # Optimized composite indexes
+        Index('idx_hidden_created', 'hidden', 'created_at'),
+        Index('idx_hidden_score', 'hidden', 'score', 'created_at'),
+        Index('idx_location', 'latitude', 'longitude'),
     )
 
     @property
@@ -135,6 +137,7 @@ class Reply(db.Model):
 # ============================================================================
 # VOTE MODEL
 # ============================================================================
+
 class Vote(db.Model):
     __tablename__ = 'votes'
 
@@ -179,6 +182,9 @@ class Flag(db.Model):
     def __repr__(self):
         return f'<Flag {self.id} post_id={self.post_id} reason={self.reason}>'
 
+# ============================================================================
+# TIMEZONE (DO NOT CHANGE)
+# ============================================================================
 
 def _ensure_timezone(target, context):
     for field in ("created_at", "updated_at", "expires_at"):
