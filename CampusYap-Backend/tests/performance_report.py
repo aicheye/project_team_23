@@ -3,14 +3,13 @@ Performance Report Generator for CampusYap
 Processes pytest-benchmark JSON output and creates formatted report
 
 Usage:
-    python generate_performance_report.py benchmark_results.json
+    python performance_report.py benchmark_results.json
 """
 
 import json
 import sys
 from datetime import datetime
 from pathlib import Path
-
 
 def format_time(seconds):
     """Convert seconds to human-readable format"""
@@ -255,7 +254,6 @@ def generate_report(benchmark_json_path, output_path='test_report.md'):
     print(f"  Target met: {'Yes' if all_under_target else 'No'}")
     
     return output_path
-
 
 if __name__ == '__main__':
     if len(sys.argv) < 2:
