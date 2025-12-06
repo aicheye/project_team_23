@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """
 CampusYap Performance Benchmarking Suite
-Runs all performance tests and generates comprehensive report
+Runs all performance tests and saves raw results
 
 Usage:
-    python run_benchmarks.py
-    python run_benchmarks.py --quick  # Skip engagement seeding for faster tests
+    python test_benchmarks.py
+    python test_benchmarks.py --quick  # Skip engagement seeding for faster tests
 """
 
 import subprocess
@@ -53,7 +53,7 @@ def check_dependencies():
 def main():
     parser = argparse.ArgumentParser(description='Run CampusYap performance benchmarks')
     parser.add_argument('--quick', action='store_true', help='Skip engagement seeding for faster tests')
-    parser.add_argument('--output-dir', default='../docs', help='Output directory for reports')
+    parser.add_argument('--output-dir', default='../docs', help='Output directory for results')
     args = parser.parse_args()
     
     # Check dependencies
@@ -69,11 +69,10 @@ def main():
     output_dir.mkdir(parents=True, exist_ok=True)
     
     benchmark_json = output_dir / 'benchmark_results.json'
-    report_path = output_dir / 'test_report.md'
     
     # Step 1: Run Haversine accuracy tests
     success = run_command(
-        'pytest test_haversine_accuracy.py -v',
+        'pytest test_geofence.py -v',
         'Haversine Accuracy Validation'
     )
     if not success:
@@ -96,25 +95,13 @@ def main():
         print("\n❌ Benchmarks failed. Check test output above.")
         sys.exit(1)
     
-    # Step 3: Generate performance report
-    if not benchmark_json.exists():
-        print(f"\n❌ Benchmark results not found at {benchmark_json}")
-        sys.exit(1)
-    
-    print(f"\n{'='*70}")
-    print("Generating Performance Report")
-    print(f"{'='*70}")
-    
-    # Import and run report generator
-    sys.path.insert(0, str(Path(__file__).parent))
-    from test_performance import generate_report
-    
-    try:
-        generate_report(str(benchmark_json), str(report_path))
-        print(f"\n✅ Report saved to: {report_path}")
-    except Exception as e:
-        print(f"\n❌ Failed to generate report: {e}")
-        sys.exit(1)
+    # Step 3: Run geofence tests
+    success = run_command(
+        'pytest test_geofence.py -v',
+        'Geofence Accuracy Tests'
+    )
+    if not success:
+        print("\n⚠️  Geofence tests had issues")
     
     # Step 4: Run query plan analysis
     success = run_command(
@@ -127,14 +114,12 @@ def main():
     print("BENCHMARK SUITE COMPLETE")
     print("="*70)
     print(f"\n📊 Results:")
-    print(f"   - Performance Report: {report_path}")
     print(f"   - Raw Benchmark Data: {benchmark_json}")
-    print(f"\n📖 Review the report for detailed analysis and recommendations.")
     print(f"\n💡 Next steps:")
-    print(f"   1. Review {report_path} for performance insights")
-    print(f"   2. Check if all queries meet <300ms target")
-    print(f"   3. Implement recommended optimizations if needed")
-    print(f"   4. Re-run benchmarks after optimizations")
+    print(f"   1. Write your own test_report.md based on the test results")
+    print(f"   2. Review {benchmark_json} for detailed benchmark data")
+    print(f"   3. Check if all queries meet <300ms target")
+    print(f"   4. Document Haversine accuracy findings")
     print("="*70 + "\n")
 
 
