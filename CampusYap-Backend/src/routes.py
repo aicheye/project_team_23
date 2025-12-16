@@ -508,6 +508,8 @@ def init_routes(app):
             }), 201
 
         except Exception as e:
+            import traceback
+            traceback.print_exc()
             return jsonify({"error": f"Failed to vote: {str(e)}"}), 500
 
     # ========================================================================

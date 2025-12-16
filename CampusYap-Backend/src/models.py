@@ -163,6 +163,8 @@ class Vote(db.Model):
         UniqueConstraint('post_id', 'anon_id', name='one_vote_per_user'),
     )
 
+    created_at = db.Column(db.DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False)
+
     def __repr__(self):
         return (f'<Vote {self.id} post_id={self.post_id} type={self.vote_type}>')
 
@@ -179,6 +181,9 @@ class Flag(db.Model):
     reason = db.Column(db.String(50), nullable=True)
     # Store hashed anonymous id (SHA-256 hex) as a 64-char string
     anon_id = db.Column(db.String(64), nullable=False)
+
+    created_at = db.Column(db.DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False)
+
     # Constraints
     __table_args__ = (
         CheckConstraint(

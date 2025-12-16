@@ -227,6 +227,8 @@ def test_vote_flow(test_client, init_database):
     }, json={
         "vote_type": True
     })
+    if response.status_code != 201:
+        print(f"Vote failed: {response.data}")
     assert response.status_code == 201
     data = json.loads(response.data)
     assert data['new_score'] == 1
