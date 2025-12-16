@@ -21,7 +21,7 @@ import com.campusyap.ui.theme.CampusYapTheme
 
         // Initialize dependencies
 <span class="nc" id="L23">        val preferencesManager = PreferencesManager(applicationContext)</span>
-<span class="nc" id="L24">        val repository = VerificationRepository(RetrofitInstance.apiService)</span>
+<span class="nc" id="L24">        val repository = VerificationRepository(RetrofitInstance.api)</span>
 <span class="nc" id="L25">        viewModel = VerificationViewModel(repository, preferencesManager)</span>
 
 <span class="nc" id="L27">        setContent {</span>

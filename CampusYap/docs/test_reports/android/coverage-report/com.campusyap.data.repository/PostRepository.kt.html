@@ -30,7 +30,7 @@ import kotlinx.coroutines.withContext
 
 <span class="fc bfc" id="L31" title="All 2 branches covered.">                if (!response.isSuccessful) {</span>
 <span class="fc" id="L32">                    val code = response.code()</span>
-<span class="pc bpc" id="L33" title="1 of 2 branches missed.">                    val errorBody = try { response.errorBody()?.string() } catch (e: Exception) { &quot;&lt;unable to read&gt;&quot; }</span>
+<span class="pc bpc" id="L33" title="1 of 2 branches missed.">                    val errorBody = try { response.errorBody()?.string() } catch (_: Exception) { &quot;&lt;unable to read&gt;&quot; }</span>
 <span class="fc" id="L34">                    Log.d(&quot;PostRepository&quot;, &quot;Response not successful: $code; errorBody=$errorBody&quot;)</span>
 <span class="fc" id="L35">                    return@withContext Result.failure(Exception(&quot;HTTP $code&quot;))</span>
                 }
