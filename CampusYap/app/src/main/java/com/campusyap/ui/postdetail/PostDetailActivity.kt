@@ -48,15 +48,17 @@ class PostDetailActivity : ComponentActivity() {
                         )
                     }
                 ) { padding ->
-                    // 2. The Screen Content
-                    // IMPORTANT: Wrap in a Box with weight(1f) to prevent content
-                    // from being pushed off-screen by the back button.
-                    Box(
+                    Column(
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(padding)
                     ) {
-                        PostDetailScreen(postId = postId)
+                        // 2. The Screen Content
+                        // IMPORTANT: Wrap in a Box with weight(1f) to prevent content
+                        // from being pushed off-screen by the back button.
+                        Box(modifier = Modifier.weight(1f)) {
+                            PostDetailScreen(postId = postId)
+                        }
                     }
                 }
             }

@@ -14,7 +14,7 @@ class PostRepository(
     private val preferencesManager: PreferencesManager
 ) {
 
-    suspend fun getPosts(lat: Double?, lon: Double?): Result<List<Post>> {
+    suspend fun getPosts(lat: Double?, lon: Double?, sort: String? = null): Result<List<Post>> {
         Log.d("PostRepository", "Fetching posts…")
 
         return withContext(Dispatchers.IO) {
@@ -26,7 +26,7 @@ class PostRepository(
                 Log.d("PostRepository", "Using deviceId=$deviceId")
                 Log.d("PostRepository", "Authorization header=$authHeader")
 
-                val response = apiService.getPosts(authHeader, lat, lon)
+                val response = apiService.getPosts(authHeader, lat, lon, sort)
 
                 if (!response.isSuccessful) {
                     val code = response.code()
@@ -59,4 +59,34 @@ class PostRepository(
             }
         }
     }
+    suspend fun vote(postId: String, voteType: String): Result<Unit> {
+        Log.d("PostRepository", "Voting: postId=$postId voteType=$voteType")
+
+        return withContext(Dispatchers.IO) {
+            try {
+                val deviceId = preferencesManager.getOrCreateDeviceId()
+                val authHeader = "Bearer $deviceId"
+
+                val voteBoolean = voteType.lowercase() == "up"
+                val response = apiService.vote(
+                    authHeader = authHeader,
+                    id = postId,
+                    body = com.campusyap.data.api.VoteRequest(vote_type = voteBoolean)
+                )
+
+                if (!response.isSuccessful) {
+                    val code = response.code()
+                    val errorBody = try { response.errorBody()?.string() } catch (_: Exception) { "<unable to read>" }
+                    Log.d("PostRepository", "Vote failed: $code; errorBody=$errorBody")
+                    return@withContext Result.failure(Exception("HTTP $code"))
+                }
+
+                Result.success(Unit)
+            } catch (e: Exception) {
+                Log.e("PostRepository", "Vote request failed", e)
+                Result.failure(e)
+            }
+        }
+    }
+
 }

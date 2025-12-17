@@ -15,18 +15,22 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChatBubbleOutline
 import androidx.compose.material.icons.filled.AccessTime
-import androidx.compose.material.icons.filled.FavoriteBorder
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.material.icons.filled.ThumbUp
+import androidx.compose.material.icons.filled.ThumbDown
+import androidx.compose.material.icons.filled.Whatshot
+import androidx.compose.material.icons.filled.TrendingUp
+import androidx.compose.material.icons.outlined.ThumbUp
+import androidx.compose.material.icons.outlined.ThumbDown
 import com.campusyap.ui.postdetail.PostDetailActivity
+import com.campusyap.ui.theme.UniversityPurple
+import com.campusyap.ui.theme.CleanWhite
+import com.campusyap.ui.theme.CampusGold
+import com.campusyap.ui.theme.DeepCharcoal
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -39,6 +43,14 @@ fun FeedScreen(
     feedViewModel: FeedViewModel = viewModel()
 ) {
     val uiState by feedViewModel.uiState.collectAsState()
+    val context = LocalContext.current
+
+    LaunchedEffect(Unit) {
+        feedViewModel.toasts.collect { msg ->
+            android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_SHORT).show()
+        }
+    }
+
     val isRefreshing = uiState.isLoading
     val pullRefreshState = rememberPullToRefreshState()
 
@@ -111,8 +123,16 @@ fun FeedScreen(
                            )
                         }
 
+                        // --- SORT BUTTONS ---
+                        item {
+                            SortButtonRow(
+                                selectedSort = uiState.selectedSort,
+                                onSortSelected = { feedViewModel.setSortOption(it, lat, lon) }
+                            )
+                        }
+
                         items(uiState.posts) { post ->
-                            PostItem(post = post)
+                            PostItem(post = post, feedViewModel = feedViewModel)
                         }
                     }
                 }
@@ -121,9 +141,15 @@ fun FeedScreen(
     }
 }
 
+// Issue #13: Voting UI logic handled in PostItem via FeedViewModel
+
 @Composable
-fun PostItem(post: Post) {
+fun PostItem(post: Post, feedViewModel: FeedViewModel) {
     val context = LocalContext.current
+    val uiState by feedViewModel.uiState.collectAsState()
+    val voteState = uiState.votesByPostId[post.id] ?: VoteState.NONE
+    val upSelected = voteState == VoteState.UP
+    val downSelected = voteState == VoteState.DOWN
 
     Card(
         colors = CardDefaults.cardColors(
@@ -159,20 +185,29 @@ fun PostItem(post: Post) {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                // Score
+                // Voting with Score - Like/Dislike buttons
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Default.FavoriteBorder,
-                        contentDescription = "Score",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
+                    IconButton(onClick = { feedViewModel.vote(post.id, "up") }, modifier = Modifier.size(32.dp)) {
+                        Icon(
+                            imageVector = if (upSelected) Icons.Filled.ThumbUp else Icons.Outlined.ThumbUp,
+                            contentDescription = "Like",
+                            tint = if (upSelected) UniversityPurple else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
                     Text(
                         text = "${post.score}",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    IconButton(onClick = { feedViewModel.vote(post.id, "down") }, modifier = Modifier.size(32.dp)) {
+                        Icon(
+                            imageVector = if (downSelected) Icons.Filled.ThumbDown else Icons.Outlined.ThumbDown,
+                            contentDescription = "Dislike",
+                            tint = if (downSelected) UniversityPurple else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
                 }
 
                 // Replies
@@ -208,5 +243,68 @@ fun PostItem(post: Post) {
                 }
             }
         }
+    }
+}
+
+@Composable
+fun SortButtonRow(
+    selectedSort: String,
+    onSortSelected: (String) -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        SortButton(
+            label = "Hot",
+            icon = Icons.Default.Whatshot,
+            isSelected = selectedSort == "hot",
+            onClick = { onSortSelected("hot") },
+            modifier = Modifier.weight(1f)
+        )
+        SortButton(
+            label = "New",
+            icon = Icons.Default.AccessTime,
+            isSelected = selectedSort == "new",
+            onClick = { onSortSelected("new") },
+            modifier = Modifier.weight(1f)
+        )
+        SortButton(
+            label = "Top",
+            icon = Icons.Default.TrendingUp,
+            isSelected = selectedSort == "top",
+            onClick = { onSortSelected("top") },
+            modifier = Modifier.weight(1f)
+        )
+    }
+}
+
+@Composable
+fun SortButton(
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val containerColor = if (isSelected) CampusGold else MaterialTheme.colorScheme.surfaceVariant
+    val contentColor = if (isSelected) DeepCharcoal else MaterialTheme.colorScheme.onSurfaceVariant
+
+    Button(
+        onClick = onClick,
+        modifier = modifier.height(40.dp),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = containerColor,
+            contentColor = contentColor
+        ),
+        contentPadding = PaddingValues(horizontal = 8.dp)
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            modifier = Modifier.size(18.dp)
+        )
+        Spacer(modifier = Modifier.width(4.dp))
+        Text(label, style = MaterialTheme.typography.labelMedium)
     }
 }

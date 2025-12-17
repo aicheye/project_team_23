@@ -11,11 +11,15 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChatBubbleOutline
-import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.AccessTime
-import com.campusyap.ui.theme.LightGold
+import androidx.compose.material.icons.filled.ThumbUp
+import androidx.compose.material.icons.filled.ThumbDown
+import androidx.compose.material.icons.outlined.ThumbUp
+import androidx.compose.material.icons.outlined.ThumbDown
 import com.campusyap.ui.theme.DeepCharcoal
 import com.campusyap.ui.theme.CleanWhite
+import com.campusyap.ui.theme.UniversityPurple
+import com.campusyap.ui.feed.VoteState
 
 @Composable
 fun PostDetailScreen(
@@ -29,6 +33,7 @@ fun PostDetailScreen(
     LaunchedEffect(postId) {
         viewModel.loadPost(postId)
         viewModel.loadReplies(postId)
+        viewModel.loadVoteState(postId)
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -45,12 +50,7 @@ fun PostDetailScreen(
             else -> {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(
-                        start = 16.dp,
-                        end = 16.dp,
-                        top = 16.dp,
-                        bottom = 16.dp
-                    ),
+                    contentPadding = PaddingValues(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     // Main Post Card
@@ -79,20 +79,31 @@ fun PostDetailScreen(
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        // Score
+                                        // Voting with Like/Dislike buttons
+                                        val upSelected = uiState.voteState == VoteState.UP
+                                        val downSelected = uiState.voteState == VoteState.DOWN
                                         Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Icon(
-                                                imageVector = Icons.Default.FavoriteBorder,
-                                                contentDescription = "Score",
-                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                            Spacer(modifier = Modifier.width(4.dp))
+                                            IconButton(onClick = { viewModel.vote(post.id, "up") }, modifier = Modifier.size(32.dp)) {
+                                                Icon(
+                                                    imageVector = if (upSelected) Icons.Filled.ThumbUp else Icons.Outlined.ThumbUp,
+                                                    contentDescription = "Like",
+                                                    tint = if (upSelected) UniversityPurple else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    modifier = Modifier.size(20.dp)
+                                                )
+                                            }
                                             Text(
                                                 text = "${post.score}",
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
+                                            IconButton(onClick = { viewModel.vote(post.id, "down") }, modifier = Modifier.size(32.dp)) {
+                                                Icon(
+                                                    imageVector = if (downSelected) Icons.Filled.ThumbDown else Icons.Outlined.ThumbDown,
+                                                    contentDescription = "Dislike",
+                                                    tint = if (downSelected) UniversityPurple else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    modifier = Modifier.size(20.dp)
+                                                )
+                                            }
                                         }
 
                                         // Replies Count
