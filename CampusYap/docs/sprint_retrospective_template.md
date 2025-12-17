@@ -20,21 +20,21 @@
 
 ---
 
-## What Went Well 🎉
+## What Went Well 
 1. 
 2. 
 3. 
 
 ---
 
-## What Didn't Go Well 🤔
+## What Didn't Go Well 
 1. 
 2. 
 3. 
 
 ---
 
-## Action Items 💡
+## Action Items 
 
 | Action | Owner | Priority | Due Date |
 |--------|-------|----------|----------|

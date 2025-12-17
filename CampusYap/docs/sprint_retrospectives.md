@@ -20,21 +20,21 @@
 
 ---
 
-## What Went Well 🎉
+## What Went Well 
 1. We got started
 2. We finalized our idea
 3. Project structure initialized
 
 ---
 
-## What Didn't Go Well 🤔
+## What Didn't Go Well 
 1. We didn't complete any user stories
 2. 
 3. 
 
 ---
 
-## Action Items 💡
+## Action Items 
 
 | Action                                             | Owner   | Priority | Due Date |
 |----------------------------------------------------|---------|----------|----------|
@@ -92,21 +92,21 @@
 
 ---
 
-## What Went Well 🎉
+## What Went Well 
 1. We got started on stories
 2. We set up basic endpoints
 3. We have something to demo
 
 ---
 
-## What Didn't Go Well 🤔
+## What Didn't Go Well 
 1. We're behind (last sprint we didn't complete any user stories)
 2. 
 3. 
 
 ---
 
-## Action Items 💡
+## Action Items 
 
 | Action                                             | Owner   | Priority | Due Date |
 |----------------------------------------------------|---------|----------|----------|
@@ -131,9 +131,9 @@
 **Overall Sprint Rating:** ⭐⭐⭐ (3/5) 
 
 ## Sprint Info
-- **Sprint:** [#3] | **Dates:** Nov 19 - Nov 25 | **Retrospective Date:** Nov 25
-- **Team:** [Names of attendees]
-- **Facilitator:** [Name]
+- **Sprint:** 3 | **Dates:** Nov 19 - Nov 25 | **Retrospective Date:** Nov 25
+- **Team:** Matthew, Olivia, Gabriel, Qinkai, Sean
+- **Facilitator:** Matthew
 
 ---
 
@@ -150,21 +150,21 @@
 
 ---
 
-## What Went Well 🎉
+## What Went Well 
 1. Feed works
 2. 
 3. 
 
 ---
 
-## What Didn't Go Well 🤔
+## What Didn't Go Well 
 1. Many stories to do
 2. 
 3. 
 
 ---
 
-## Action Items 💡
+## Action Items 
 
 | Action | Owner | Priority | Due Date |
 |--------|-------|----------|----------|
@@ -187,3 +187,63 @@
 ---
 
 **Overall Sprint Rating:** ⭐⭐
+
+---
+
+## Sprint Info
+- **Sprint:** 4 | **Dates:** Nov 26 - Dec 2 | **Retrospective Date:** Dec 2
+- **Team:** Matthew, Olivia, Gabriel, Qinkai, Sean
+- **Facilitator:** Matthew
+
+---
+
+## Sprint Summary
+
+| Metric | Planned | Actual |
+|--------|---------|--------|
+| Story Points | 50 | 20 |
+| User Stories | 12 | 5 |
+| Velocity | 50/week | 20/week |
+
+**Sprint Goal:** Location, Post, Vote, Reply Functionality
+**Goal Achieved:** [ ] Yes [X] Partially [ ] No
+
+---
+
+## What Went Well 
+1. Most of app functionality is complete
+2. 
+3. 
+
+---
+
+## What Didn't Go Well 
+1. Many individual issues with Android Studio
+2. 
+3. 
+
+---
+
+## Action Items 
+
+| Action | Owner | Priority | Due Date |
+|--------|-------|----------|----------|
+| complete outsanding user stories| All |  0| Dec 9 |
+| review and merge completed story branches | All | 0 | Dec 9 |
+
+---
+
+## Key Learnings
+- Android dev really really sucks
+- 
+
+---
+
+## Next Sprint
+- **Focus:** Finish stories
+- **Estimated Points:** 30
+- **Action Items Carry-over:** 2
+
+---
+
+**Overall Sprint Rating:** ⭐⭐⭐
