@@ -16,7 +16,7 @@ venv.bak/
 *.egg-info/
 dist/
 build/
-.gradnle/
+.gradle/
 
 # Flask stuff
 instance/

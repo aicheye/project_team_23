@@ -17,6 +17,9 @@ fun PostDetailScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
+    // State to toggle the dialog visibility
+    var showReplyDialog by remember { mutableStateOf(false) }
+
     LaunchedEffect(postId) {
         viewModel.loadPost(postId)
         viewModel.loadReplies(postId)
@@ -39,14 +42,12 @@ fun PostDetailScreen(
                     contentPadding = PaddingValues(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    // Main Post
+                    // Main Post Card
                     uiState.post?.let { post ->
                         item {
                             Card(
                                 modifier = Modifier.fillMaxWidth(),
-                                colors = CardDefaults.cardColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceVariant
-                                )
+                                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                             ) {
                                 Column(modifier = Modifier.padding(16.dp)) {
                                     Text(
@@ -62,12 +63,21 @@ fun PostDetailScreen(
                                         Text("${post.replyCount} replies")
                                         Text(post.timeAgo)
                                     }
+
+                                    // --- NEW REPLY BUTTON ---
+                                    Spacer(modifier = Modifier.height(12.dp))
+                                    Button(
+                                        onClick = { showReplyDialog = true },
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text("Reply")
+                                    }
                                 }
                             }
                         }
                     }
 
-                    // Replies Section Header
+                    // Replies Header
                     if (uiState.replies.isNotEmpty()) {
                         item {
                             Text(
@@ -79,15 +89,13 @@ fun PostDetailScreen(
                         }
                     }
 
-                    // Replies
+                    // Replies List
                     items(uiState.replies) { reply ->
                         Card(
                             modifier = Modifier.fillMaxWidth(),
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.surface
-                            )
+                            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                         ) {
-                            Column(modifier = Modifier.padding(12.dp)) {
+                            Column(modifier = Modifier.padding(16.dp)) {
                                 Text(
                                     text = reply.content,
                                     style = MaterialTheme.typography.bodyMedium
@@ -103,6 +111,19 @@ fun PostDetailScreen(
                     }
                 }
             }
+        }
+
+        // --- NEW DIALOG LOGIC ---
+        if (showReplyDialog) {
+            ReplyInputDialog(
+                postId = postId,
+                onDismiss = { showReplyDialog = false },
+                onReplySent = {
+                    showReplyDialog = false
+                    viewModel.loadReplies(postId) // Refresh list
+                },
+                viewModel = viewModel
+            )
         }
     }
 }

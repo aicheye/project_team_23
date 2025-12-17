@@ -32,23 +32,18 @@ import kotlinx.coroutines.launch
 fun NewPostScreen(
     viewModel: NewPostViewModel = viewModel(),
     onPostSuccess: () -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
 
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxSize()
             .padding(16.dp)
     ) {
-        Text(
-            text = "Create New Post",
-            style = MaterialTheme.typography.headlineMedium
-        )
-        Spacer(modifier = Modifier.height(16.dp))
-
         OutlinedTextField(
             value = uiState.content,
             onValueChange = { viewModel.updateContent(it) },

@@ -10,9 +10,17 @@ import com.campusyap.data.model.RepliesResponse
 import com.campusyap.data.model.PostResponse
 import com.campusyap.data.preferences.PreferencesManager
 import com.campusyap.ui.feed.Post
+import com.campusyap.utils.formatRelativeTime
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import com.campusyap.data.model.ReplyRequest
+import retrofit2.Response // Ensure retrofit2 imports are present
+import retrofit2.http.Body
+import retrofit2.http.Header
+import retrofit2.http.POST
+import retrofit2.http.Path
+
 
 data class PostDetailUIState(
     val post: Post? = null,
@@ -25,12 +33,12 @@ class PostDetailViewModel(
     application: Application
 ) : AndroidViewModel(application) {
 
-    // Initialize PreferencesManager inside the class so the ViewModel has a single-arg constructor
     private val preferencesManager: PreferencesManager = PreferencesManager(application.applicationContext)
 
     private val _uiState = MutableStateFlow(PostDetailUIState(isLoading = true))
     val uiState: StateFlow<PostDetailUIState> = _uiState
 
+    // Ensure RetrofitInstance.apiService has the new postReply method!
     private val apiService = RetrofitInstance.apiService
 
     fun loadPost(postId: String) {
@@ -52,11 +60,11 @@ class PostDetailViewModel(
                                 content = postDto.content,
                                 score = postDto.score,
                                 replyCount = postDto.reply_count,
-                                timeAgo = "" // TODO: parse created_at
+                                timeAgo = formatRelativeTime(postDto.created_at)
                             ),
                             isLoading = false
                         )
-                        Log.d("PostDetailVM", "Loaded post ${'$'}{postDto.id}")
+                        Log.d("PostDetailVM", "Loaded post ${postDto.id}")
                     } else {
                         _uiState.value = _uiState.value.copy(
                             errorMessage = "Post not found",
@@ -66,14 +74,14 @@ class PostDetailViewModel(
                     }
                 } else {
                     _uiState.value = _uiState.value.copy(
-                        errorMessage = "Failed to load post: ${'$'}{response.code()}",
+                        errorMessage = "Failed to load post: ${response.code()}",
                         isLoading = false
                     )
-                    Log.w("PostDetailVM", "Error response: ${'$'}{response.code()}")
+                    Log.w("PostDetailVM", "Error response: ${response.code()}")
                 }
 
             } catch (e: Exception) {
-                Log.e("PostDetailVM", "Exception loading post: ${'$'}{e.message}", e)
+                Log.e("PostDetailVM", "Exception loading post: ${e.message}", e)
                 _uiState.value = _uiState.value.copy(
                     errorMessage = e.message ?: "Failed to load post",
                     isLoading = false
@@ -98,22 +106,50 @@ class PostDetailViewModel(
                             id = dto.id,
                             postId = dto.post_id,
                             content = dto.content,
-                            timeAgo = "" // TODO: parse created_at
+                            timeAgo = formatRelativeTime(dto.created_at)
                         )
                     }
                     _uiState.value = _uiState.value.copy(replies = replies)
-                    Log.d("PostDetailVM", "Loaded ${'$'}{replies.size} replies for post $postId")
+                    Log.d("PostDetailVM", "Loaded ${replies.size} replies for post $postId")
                 } else {
                     _uiState.value = _uiState.value.copy(
-                        errorMessage = "Failed to load replies: ${'$'}{response.code()}"
+                        errorMessage = "Failed to load replies: ${response.code()}"
                     )
-                    Log.w("PostDetailVM", "Error response loading replies: ${'$'}{response.code()}")
+                    Log.w("PostDetailVM", "Error response loading replies: ${response.code()}")
                 }
             } catch (e: Exception) {
-                Log.e("PostDetailVM", "Exception loading replies: ${'$'}{e.message}", e)
+                Log.e("PostDetailVM", "Exception loading replies: ${e.message}", e)
                 _uiState.value = _uiState.value.copy(
                     errorMessage = e.message ?: "Failed to load replies"
                 )
+            }
+        }
+    }
+
+    // --- NEW FUNCTION: Send Reply ---
+    fun sendReply(postId: String, content: String, onSuccess: () -> Unit) {
+        viewModelScope.launch {
+            try {
+                val token = preferencesManager.getOrCreateDeviceId()
+                val authHeader = "Bearer $token"
+                val requestBody = ReplyRequest(content = content)
+
+                // Call the API endpoint
+                val response = apiService.postReply(
+                    postId = postId,
+                    authorization = authHeader,
+                    request = requestBody
+                )
+
+                if (response.isSuccessful) {
+                    Log.d("PostDetailVM", "Reply sent successfully to post $postId")
+                    onSuccess() // Dismiss dialog and refresh list
+                } else {
+                    Log.w("PostDetailVM", "Error response sending reply: ${response.code()}")
+                }
+
+            } catch (e: Exception) {
+                Log.e("PostDetailVM", "Exception sending reply: ${e.message}", e)
             }
         }
     }
