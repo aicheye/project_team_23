@@ -111,6 +111,8 @@ fun FeedScreen(
     }
 }
 
+// Issue #13: Voting UI logic handled in PostItem via FeedViewModel
+
 @Composable
 fun PostItem(post: Post, feedViewModel: FeedViewModel) {
     val context = LocalContext.current
