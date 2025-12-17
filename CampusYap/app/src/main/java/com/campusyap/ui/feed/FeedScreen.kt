@@ -31,6 +31,7 @@ import com.campusyap.ui.theme.UniversityPurple
 import com.campusyap.ui.theme.CleanWhite
 import com.campusyap.ui.theme.CampusGold
 import com.campusyap.ui.theme.DeepCharcoal
+import com.campusyap.ui.theme.LightGold
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -287,8 +288,8 @@ fun SortButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val containerColor = if (isSelected) CampusGold else MaterialTheme.colorScheme.surfaceVariant
-    val contentColor = if (isSelected) DeepCharcoal else MaterialTheme.colorScheme.onSurfaceVariant
+    val containerColor = if (isSelected) CampusGold else LightGold
+    val contentColor = if (isSelected) DeepCharcoal else DeepCharcoal
 
     Button(
         onClick = onClick,
