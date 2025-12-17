@@ -58,7 +58,7 @@
 
 ---
 
-**Overall Sprint Rating:** ⭐⭐ (2/5)  
+**Overall Sprint Rating:** ⭐⭐⭐ (3/5)  
 
 
 ---
@@ -128,7 +128,7 @@
 
 ---
 
-**Overall Sprint Rating:** ⭐⭐⭐ (3/5) 
+**Overall Sprint Rating:** ⭐⭐⭐⭐ (4/5)
 
 ## Sprint Info
 - **Sprint:** 3 | **Dates:** Nov 19 - Nov 25 | **Retrospective Date:** Nov 25
@@ -186,7 +186,7 @@
 
 ---
 
-**Overall Sprint Rating:** ⭐⭐
+**Overall Sprint Rating:** ⭐⭐⭐ (3/5)
 
 ---
 
@@ -246,4 +246,4 @@
 
 ---
 
-**Overall Sprint Rating:** ⭐⭐⭐
+**Overall Sprint Rating:** ⭐⭐⭐⭐ (4/5)
