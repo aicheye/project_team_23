@@ -15,32 +15,34 @@ import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 
 private val DarkColorScheme = darkColorScheme(
-    primary = Purple80,
-    secondary = PurpleGrey80,
-    tertiary = Pink80
+    primary = CampusGold,
+    secondary = UniversityPurple,
+    tertiary = Pink80,
+    background = DeepCharcoal,
+    surface = DeepCharcoal,
+    onPrimary = DeepCharcoal, // Dark text on Gold
+    onSecondary = CleanWhite, // White text on Purple
+    onBackground = CleanWhite,
+    onSurface = CleanWhite
 )
 
 private val LightColorScheme = lightColorScheme(
-    primary = Purple40,
-    secondary = PurpleGrey40,
-    tertiary = Pink40
-
-    /* Other default colors to override
-    background = Color(0xFFFFFBFE),
-    surface = Color(0xFFFFFBFE),
-    onPrimary = Color.White,
-    onSecondary = Color.White,
-    onTertiary = Color.White,
-    onBackground = Color(0xFF1C1B1F),
-    onSurface = Color(0xFF1C1B1F),
-    */
+    primary = CampusGold,
+    secondary = UniversityPurple,
+    tertiary = Pink40,
+    background = LightGray,
+    surface = CleanWhite,
+    onPrimary = DeepCharcoal, // Dark text on Gold
+    onSecondary = CleanWhite, // White text on Purple
+    onBackground = DeepCharcoal,
+    onSurface = DeepCharcoal
 )
 
 @Composable
 fun CampusYapTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     // Dynamic color is available on Android 12+
-    dynamicColor: Boolean = true,
+    dynamicColor: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val colorScheme = when {
@@ -56,8 +58,8 @@ fun CampusYapTheme(
     val view = LocalView.current
     if (!view.isInEditMode) {
         val window = (view.context as Activity).window
-        window.statusBarColor = colorScheme.primary.toArgb()
-        WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = darkTheme
+        window.statusBarColor = DeepCharcoal.toArgb()
+        WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = false
     }
 
     MaterialTheme(

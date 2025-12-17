@@ -45,6 +45,8 @@ import androidx.core.app.ActivityCompat
 import com.campusyap.ui.feed.FeedScreen
 import com.campusyap.ui.newpost.NewPostActivity
 import com.campusyap.ui.theme.CampusYapTheme
+import com.campusyap.ui.theme.DeepCharcoal
+import com.campusyap.ui.theme.CampusGold
 import com.google.android.gms.location.FusedLocationProviderClient
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
@@ -198,6 +200,7 @@ fun CampusYapApp(
     var refreshId by remember { mutableIntStateOf(0) }
 
     // Register for activity result to refresh feed when returning from NewPostActivity
+    // (Kept for compatibility if needed, though we moved to inline)
     val newPostLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
     ) { result ->
@@ -210,25 +213,20 @@ fun CampusYapApp(
         modifier = Modifier.fillMaxSize(),
         topBar = {
             TopAppBar(
-                title = { Text("Posts View") },
+                title = { 
+                    Text(
+                        "CampusYap",
+                        style = MaterialTheme.typography.titleLarge
+                    ) 
+                },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimary,
-                    actionIconContentColor = MaterialTheme.colorScheme.onPrimary
+                    containerColor = DeepCharcoal,
+                    titleContentColor = CampusGold,
+                    actionIconContentColor = CampusGold
                 )
             )
-        },
-        floatingActionButton = {
-            FloatingActionButton(
-                onClick = {
-                    val intent = Intent(context, NewPostActivity::class.java)
-                    newPostLauncher.launch(intent)
-                },
-                containerColor = MaterialTheme.colorScheme.primary
-            ) {
-                Icon(Icons.Default.Add, contentDescription = "Add post")
-            }
         }
+        // FAB removed as requested for inline creation
     ) { padding ->
         FeedScreen(
             lat = lat,

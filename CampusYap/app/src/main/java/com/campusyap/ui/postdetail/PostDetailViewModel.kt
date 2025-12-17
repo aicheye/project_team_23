@@ -26,7 +26,11 @@ data class PostDetailUIState(
     val post: Post? = null,
     val replies: List<Reply> = emptyList(),
     val isLoading: Boolean = false,
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
+    // Inline reply state
+    val replyContent: String = "",
+    val isSendingReply: Boolean = false,
+    val replySuccess: Boolean = false
 )
 
 class PostDetailViewModel(
@@ -127,7 +131,17 @@ class PostDetailViewModel(
     }
 
     // --- NEW FUNCTION: Send Reply ---
-    fun sendReply(postId: String, content: String, onSuccess: () -> Unit) {
+    
+    fun updateReplyContent(content: String) {
+        _uiState.value = _uiState.value.copy(replyContent = content)
+    }
+
+    fun sendReply(postId: String) {
+        val content = _uiState.value.replyContent.trim()
+        if (content.isBlank()) return
+
+        _uiState.value = _uiState.value.copy(isSendingReply = true, errorMessage = null)
+
         viewModelScope.launch {
             try {
                 val token = preferencesManager.getOrCreateDeviceId()
@@ -143,13 +157,26 @@ class PostDetailViewModel(
 
                 if (response.isSuccessful) {
                     Log.d("PostDetailVM", "Reply sent successfully to post $postId")
-                    onSuccess() // Dismiss dialog and refresh list
+                    _uiState.value = _uiState.value.copy(
+                        isSendingReply = false,
+                        replyContent = "",
+                        replySuccess = true
+                    )
+                    loadReplies(postId) // Refresh list
                 } else {
                     Log.w("PostDetailVM", "Error response sending reply: ${response.code()}")
+                    _uiState.value = _uiState.value.copy(
+                        isSendingReply = false,
+                        errorMessage = "Failed to send reply: ${response.code()}"
+                    )
                 }
 
             } catch (e: Exception) {
                 Log.e("PostDetailVM", "Exception sending reply: ${e.message}", e)
+                _uiState.value = _uiState.value.copy(
+                    isSendingReply = false,
+                    errorMessage = e.message ?: "Failed to send reply"
+                )
             }
         }
     }
