@@ -10,6 +10,7 @@ import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,12 +20,14 @@ import androidx.compose.material.icons.filled.AccountBox
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -42,6 +45,9 @@ import com.campusyap.ui.theme.CampusYapTheme
 import com.google.android.gms.location.FusedLocationProviderClient
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 
 class MainActivity : ComponentActivity() {
 
@@ -52,6 +58,28 @@ class MainActivity : ComponentActivity() {
     private lateinit var fusedLocationClient: FusedLocationProviderClient
     private var currentLat: Double? = null
     private var currentLon: Double? = null
+
+    // Register for activity result to refresh feed when returning from NewPostActivity
+    private val newPostLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) {
+        // When returning from creating a post, we want to refresh the feed.
+        // However, the FeedScreen is inside the CampusYapApp composable.
+        // We can trigger a refresh by recomposing or using a shared ViewModel/Event.
+        // A simple way is to just let onResume handle it if we were doing it there,
+        // but we removed fetchLocationAndShowApp from onResume to avoid full UI reset.
+
+        // Instead, we can rely on the fact that FeedScreen calls refreshPosts in LaunchedEffect.
+        // But LaunchedEffect only runs on initial composition or key change.
+
+        // To force a refresh, we can invalidate the content or signal the FeedViewModel.
+        // Since we don't have easy access to the FeedViewModel instance here (it's inside FeedScreen),
+        // we might need to restructure slightly or use a shared ViewModel.
+
+        // For now, let's just re-fetch location and show app which will recreate the UI and trigger refresh.
+        // It's not the most efficient but it works for "automatically refresh".
+        fetchLocationAndShowApp()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -158,7 +186,11 @@ class MainActivity : ComponentActivity() {
                 if (PermissionManager.getSavedPermissionState(this)) {
                     CampusYapApp(
                         lat = currentLat,
-                        lon = currentLon
+                        lon = currentLon,
+                        onNewPostClick = {
+                            val intent = Intent(this, NewPostActivity::class.java)
+                            newPostLauncher.launch(intent)
+                        }
                     )
                 } else {
                     PermissionBlockedScreen()
@@ -171,72 +203,45 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         if (PermissionManager.isLocationGranted(this)) {
             PermissionManager.savePermissionState(this, true)
-            fetchLocationAndShowApp()
+            // We don't call fetchLocationAndShowApp here to avoid resetting the UI content
+            // The FeedScreen will handle refreshing data on resume
         }
     }
 }
 
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CampusYapApp(lat: Double?, lon: Double?) {
-    var currentDestination by rememberSaveable { mutableStateOf(AppDestinations.HOME) }
-
+fun CampusYapApp(lat: Double?, lon: Double?, onNewPostClick: () -> Unit) {
     val context = LocalContext.current
 
-    NavigationSuiteScaffold(
-        navigationSuiteItems = {
-            AppDestinations.entries.forEach { destination ->
-                item(
-                    icon = { Icon(destination.icon, contentDescription = destination.label) },
-                    label = { Text(destination.label) },
-                    selected = destination == currentDestination,
-                    onClick = { currentDestination = destination }
+    Scaffold(
+        modifier = Modifier.fillMaxSize(),
+        topBar = {
+            TopAppBar(
+                title = { Text("Posts View") },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    titleContentColor = MaterialTheme.colorScheme.onPrimary,
+                    actionIconContentColor = MaterialTheme.colorScheme.onPrimary
                 )
+            )
+        },
+        floatingActionButton = {
+            FloatingActionButton(
+                onClick = onNewPostClick,
+                containerColor = MaterialTheme.colorScheme.primary
+            ) {
+                Icon(Icons.Default.Add, contentDescription = "Add post")
             }
         }
-    ) {
-        Scaffold(modifier = Modifier.fillMaxSize(), floatingActionButton = {
-            // Only show FAB on the Home destination
-            if (currentDestination == AppDestinations.HOME) {
-                FloatingActionButton(
-                    onClick = {
-                        // Start the existing NewPostActivity
-                        val intent = Intent(context, NewPostActivity::class.java)
-                        context.startActivity(intent)
-                    },
-                    containerColor = MaterialTheme.colorScheme.primary
-                ) {
-                    Icon(Icons.Default.Add, contentDescription = "Add post")
-                }
-            }
-        }) { padding ->
-            val start = padding.calculateStartPadding(LayoutDirection.Ltr)
-            val end = padding.calculateEndPadding(LayoutDirection.Ltr)
-            val bottom = padding.calculateBottomPadding()
-
-            when (currentDestination) {
-                AppDestinations.HOME -> FeedScreen(
-                    modifier = Modifier.padding(start = start, end = end, bottom = bottom),
-                    lat = lat,
-                    lon = lon
-                )
-                AppDestinations.FAVORITES -> Text(
-                    text = "Favorites",
-                    modifier = Modifier.padding(padding)
-                )
-                AppDestinations.PROFILE -> Text(
-                    text = "Profile",
-                    modifier = Modifier.padding(padding)
-                )
-            }
-        }
+    ) { padding ->
+        FeedScreen(
+            modifier = Modifier.padding(padding),
+            lat = lat,
+            lon = lon
+        )
     }
-}
-
-enum class AppDestinations(val label: String, val icon: ImageVector) {
-    HOME("Home", Icons.Default.Home),
-    FAVORITES("Favorites", Icons.Default.Favorite),
-    PROFILE("Profile", Icons.Default.AccountBox),
 }
 
 @Composable

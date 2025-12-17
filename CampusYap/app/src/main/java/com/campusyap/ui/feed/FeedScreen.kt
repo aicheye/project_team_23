@@ -40,10 +40,7 @@ fun FeedScreen(
     }
 
     Box(
-        // Add statusBarsPadding so top content doesn't overlap the status bar
-        modifier = modifier
-            .fillMaxSize()
-            .statusBarsPadding()
+        modifier = modifier.fillMaxSize()
     ) {
         PullToRefreshBox(
             isRefreshing = isRefreshing,
@@ -60,9 +57,7 @@ fun FeedScreen(
                     state = pullRefreshState
                 )
             },
-            modifier = modifier
-                .fillMaxSize()
-                .padding(scaffoldPadding)
+            modifier = Modifier.fillMaxSize()
         ) {
             when {
                 uiState.errorMessage != null -> {

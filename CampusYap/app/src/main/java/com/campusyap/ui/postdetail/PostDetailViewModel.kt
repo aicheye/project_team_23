@@ -10,6 +10,7 @@ import com.campusyap.data.model.RepliesResponse
 import com.campusyap.data.model.PostResponse
 import com.campusyap.data.preferences.PreferencesManager
 import com.campusyap.ui.feed.Post
+import com.campusyap.utils.formatRelativeTime
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -59,7 +60,7 @@ class PostDetailViewModel(
                                 content = postDto.content,
                                 score = postDto.score,
                                 replyCount = postDto.reply_count,
-                                timeAgo = ""
+                                timeAgo = formatRelativeTime(postDto.created_at)
                             ),
                             isLoading = false
                         )
@@ -105,7 +106,7 @@ class PostDetailViewModel(
                             id = dto.id,
                             postId = dto.post_id,
                             content = dto.content,
-                            timeAgo = ""
+                            timeAgo = formatRelativeTime(dto.created_at)
                         )
                     }
                     _uiState.value = _uiState.value.copy(replies = replies)
