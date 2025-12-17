@@ -126,5 +126,119 @@ If location permission is denied:
 
 ---
 
+## Environment Variable Configuration
+
+See CampusYap-Backend/.env.example for environment variable configuration. You must use the provided Mailtrap API key for email verification.
+
+---
+
+## Architecture Overview
+
+### System Architecture
+
+CampusYap follows a client-server architecture:
+
+```
+┌─────────────────────┐
+│   Android Client    │
+│  (Kotlin/Compose)   │
+└──────────┬──────────┘
+           │ HTTP/REST
+           │
+┌──────────▼──────────┐
+│   Flask Backend     │
+│   (Python/REST)     │
+└──────────┬──────────┘
+           │
+┌──────────▼──────────┐
+│   MySQL Database    │
+└─────────────────────┘
+```
+
+### Android App Architecture
+
+- **UI Layer**: Jetpack Compose with Material 3 components
+- **ViewModel**: Manages UI state using StateFlow
+- **Repository**: Data access abstraction layer
+- **API Service**: Retrofit for REST API communication
+- **Models**: Data classes representing domain entities
+
+### Backend Architecture
+
+- **Flask Application**: RESTful API server
+- **Routes**: API endpoints (`/posts`, `/posts/nearby`, etc.)
+- **Services**: Business logic layer
+- **Models**: SQLAlchemy ORM models
+- **Database**: SQLite for data persistence
+
+### Key Features
+
+- **Location-based filtering**: Posts are filtered by geographic proximity
+- **Real-time updates**: Pull-to-refresh functionality
+- **Rate limiting**: API protection against abuse
+- **Upvote/downvote system**: Community engagement features
+
+---
+
+## Troubleshooting
+
+### Backend Issues
+
+**Problem: Backend won't start**
+- Ensure Python 3.10+ is installed: `python --version`
+- Check all dependencies are installed: `pip install -r requirements.txt`
+- Verify no other service is using port 5000: `lsof -i :5000` (macOS/Linux) or `netstat -ano | findstr :5000` (Windows)
+
+**Problem: Database errors**
+- Run migrations: `python migrations.py`
+- Restart the server
+
+**Problem: CORS errors**
+- Ensure Flask-CORS is installed
+- Check backend logs for CORS configuration
+
+### Android App Issues
+
+**Problem: App can't connect to backend**
+- Verify backend is running: Check `http://127.0.0.1:5000` in browser
+- For emulator: Use `10.0.2.2` instead of `localhost` or `127.0.0.1`
+- For physical device: Ensure device and computer are on same network
+- Check firewall settings aren't blocking port 5000
+- Verify BASE_URL in `RetrofitInstance.kt` is correct
+
+**Problem: Location not working**
+- Grant location permission in app settings
+- For emulator: Set location manually via Extended Controls → Location
+- Ensure Google Play Services is available on device/emulator
+- Check device location services are enabled
+
+**Problem: No posts showing**
+- Ensure location is set within campus boundaries (UWaterloo area)
+- Pull down to refresh the feed
+- Check backend logs for errors
+- Verify backend has posts in database
+
+**Problem: Build/Gradle errors**
+- Invalidate caches: File → Invalidate Caches → Invalidate and Restart
+- Clean project: Build → Clean Project
+- Rebuild project: Build → Rebuild Project
+- Check JDK version is 17
+- Ensure internet connection for dependency downloads
+
+**Problem: App crashes on startup**
+- Check Logcat for error messages
+- Verify all permissions are declared in AndroidManifest.xml
+- Ensure minimum SDK version is met (API 26+)
+
+### General Tips
+
+- Clear app data/cache if experiencing persistent issues
+- Check logs: Backend logs in terminal, Android logs in Logcat
+- Ensure all dependencies are up to date
+- Try restarting both backend and app
+
+---
+
 ## License
+
 Educational use only.
