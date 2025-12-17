@@ -32,7 +32,7 @@ class NewPostViewModel(
         _uiState.value = _uiState.value.copy(content = newContent)
     }
 
-    suspend fun postContent(latitude: Double = 43.4723, longitude: Double = -80.5449): Boolean {
+    suspend fun postContent(latitude: Double, longitude: Double): Boolean {
         val content = _uiState.value.content.trim()
         if (content.isEmpty() || content.length > 200) {
             _uiState.value = _uiState.value.copy(errorMessage = "Content must be 1-200 characters")

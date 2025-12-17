@@ -1,6 +1,7 @@
 package com.campusyap.data.api
 
 import android.util.Log
+import com.google.gson.GsonBuilder
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
@@ -32,11 +33,16 @@ object RetrofitInstance {
     // change to 10.0.2.2:5000 on some Android emulators
     // change to http://127.0.0.1:5000/ for wired debugging on physical device
 
+    // Configure Gson to serialize null values (needed for vote_type: null when removing votes)
+    private val gson = GsonBuilder()
+        .serializeNulls()
+        .create()
+
     val retrofit: Retrofit by lazy {
         Retrofit.Builder()
             .baseUrl(BASE_URL)
             .client(okHttpClient)
-            .addConverterFactory(GsonConverterFactory.create())
+            .addConverterFactory(GsonConverterFactory.create(gson))
             .build()
     }
 

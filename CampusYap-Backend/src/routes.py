@@ -469,7 +469,7 @@ def init_routes(app):
         Vote on a post
         Authentication: Bearer device_id
         Body: {
-            "vote_type": true/false  (true = upvote, false = downvote)
+            "vote_type": true/false/null  (true = upvote, false = downvote, null = remove vote)
         }
         Returns: 201 with updated score
         """
@@ -486,8 +486,9 @@ def init_routes(app):
         anon_id = device_id
         vote_type = data['vote_type']
 
-        if not isinstance(vote_type, bool):
-            return jsonify({"error": "vote_type must be true or false"}), 400
+        # Accept boolean (true/false) or null (remove vote)
+        if vote_type is not None and not isinstance(vote_type, bool):
+            return jsonify({"error": "vote_type must be true, false, or null"}), 400
 
         try:
             score = create_or_update_vote(post_id, anon_id, vote_type)
@@ -500,10 +501,16 @@ def init_routes(app):
             if score <= -5:
                 post.hidden = 1
 
+            # Determine vote action message
+            if vote_type is None:
+                vote_action = "removed"
+            else:
+                vote_action = "upvote" if vote_type else "downvote"
+
             return jsonify({
-                "message": "Vote recorded",
+                "message": "Vote recorded" if vote_type is not None else "Vote removed",
                 "post_id": post_id,
-                "vote_type": "upvote" if vote_type else "downvote",
+                "vote_type": vote_action,
                 "new_score": score
             }), 201
 

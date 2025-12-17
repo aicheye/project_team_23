@@ -17,7 +17,7 @@ import retrofit2.http.POST
 import retrofit2.http.Path
 import retrofit2.http.Query
 
-data class VoteRequest(val vote_type: String)
+data class VoteRequest(val vote_type: Boolean?)  // null = remove vote
 
 
 interface CampusYapApiService {
@@ -41,7 +41,8 @@ interface CampusYapApiService {
     suspend fun getPosts(
         @Header("Authorization") authorization: String,
         @Query("lat") lat: Double?,
-        @Query("lon") lon: Double?
+        @Query("lon") lon: Double?,
+        @Query("sort") sort: String? = null
     ): Response<PostsResponse>
 
     @GET("/api/post/{post_id}")

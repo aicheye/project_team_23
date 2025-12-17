@@ -12,6 +12,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.campusyap.ui.theme.CampusYapTheme
+import com.campusyap.ui.theme.DeepCharcoal
+import com.campusyap.ui.theme.CampusGold
 
 class PostDetailActivity : ComponentActivity() {
 
@@ -38,10 +40,10 @@ class PostDetailActivity : ComponentActivity() {
                                 }
                             },
                             colors = TopAppBarDefaults.topAppBarColors(
-                                containerColor = MaterialTheme.colorScheme.primary,
-                                titleContentColor = MaterialTheme.colorScheme.onPrimary,
-                                navigationIconContentColor = MaterialTheme.colorScheme.onPrimary,
-                                actionIconContentColor = MaterialTheme.colorScheme.onPrimary
+                                containerColor = DeepCharcoal,
+                                titleContentColor = CampusGold,
+                                navigationIconContentColor = CampusGold,
+                                actionIconContentColor = CampusGold
                             )
                         )
                     }

@@ -42,6 +42,8 @@ import androidx.core.app.ActivityCompat
 import com.campusyap.ui.feed.FeedScreen
 import com.campusyap.ui.newpost.NewPostActivity
 import com.campusyap.ui.theme.CampusYapTheme
+import com.campusyap.ui.theme.DeepCharcoal
+import com.campusyap.ui.theme.CampusGold
 import com.google.android.gms.location.FusedLocationProviderClient
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
@@ -56,8 +58,9 @@ class MainActivity : ComponentActivity() {
     }
 
     private lateinit var fusedLocationClient: FusedLocationProviderClient
-    private var currentLat: Double? = null
-    private var currentLon: Double? = null
+    private var currentLat: Double? by mutableStateOf(null)
+    private var currentLon: Double? by mutableStateOf(null)
+    private var isLoadingLocation: Boolean by mutableStateOf(true)
 
     // Register for activity result to refresh feed when returning from NewPostActivity
     private val newPostLauncher = registerForActivityResult(
@@ -86,11 +89,15 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
 
         fusedLocationClient = LocationServices.getFusedLocationProviderClient(this)
+        
+        // Show loading UI immediately
+        showMainContent()
 
         if (PermissionManager.isLocationGranted(this)) {
             PermissionManager.savePermissionState(this, true)
             fetchLocationAndShowApp()
         } else {
+            isLoadingLocation = false
             requestLocationPermission()
         }
     }
@@ -159,24 +166,54 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun fetchLocationAndShowApp() {
+        isLoadingLocation = true
         try {
-            fusedLocationClient.lastLocation.addOnSuccessListener { location ->
-                if (location != null) {
-                    currentLat = location.latitude
-                    currentLon = location.longitude
-                    showMainContent()
-                } else {
-                    // fallback: get fresh location
-                    fusedLocationClient.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, null)
-                        .addOnSuccessListener { loc ->
-                            currentLat = loc?.latitude
-                            currentLon = loc?.longitude
-                            showMainContent()
-                        }
+            android.util.Log.d("MainActivity", "Fetching location (lastLocation first for speed)...")
+            
+            // Get fresh location first 
+            fusedLocationClient.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, null)
+                .addOnSuccessListener { location: android.location.Location? ->
+                    if (location != null) {
+                        currentLat = location.latitude
+                        currentLon = location.longitude
+                        android.util.Log.d("MainActivity", "Got fresh location: $currentLat, $currentLon")
+                        isLoadingLocation = false
+                    } else {
+                        // No cached location, need to get fresh (slower)
+                        android.util.Log.w("MainActivity", "No cached location, getting fresh GPS...")
+                        getFreshLocation()
+                    }
                 }
-            }
-        } catch (_: SecurityException) {
-            showMainContent()
+                .addOnFailureListener { e: Exception ->
+                    android.util.Log.e("MainActivity", "Failed to get fresh location, trying lastLocation", e)
+                    getFreshLocation()
+                }
+        } catch (e: SecurityException) {
+            android.util.Log.e("MainActivity", "Location permission denied", e)
+            isLoadingLocation = false
+        }
+    }
+    
+    private fun getFreshLocation() {
+        try {
+            fusedLocationClient.getCurrentLocation(Priority.PRIORITY_BALANCED_POWER_ACCURACY, null)
+                .addOnSuccessListener { location: android.location.Location? ->
+                    if (location != null) {
+                        currentLat = location.latitude
+                        currentLon = location.longitude
+                        android.util.Log.d("MainActivity", "Got fresh location: $currentLat, $currentLon")
+                    } else {
+                        android.util.Log.w("MainActivity", "No location available at all")
+                    }
+                    isLoadingLocation = false
+                }
+                .addOnFailureListener { e: Exception ->
+                    android.util.Log.e("MainActivity", "getCurrentLocation failed", e)
+                    isLoadingLocation = false
+                }
+        } catch (e: SecurityException) {
+            android.util.Log.e("MainActivity", "Permission denied for getCurrentLocation")
+            isLoadingLocation = false
         }
     }
 
@@ -187,6 +224,8 @@ class MainActivity : ComponentActivity() {
                     CampusYapApp(
                         lat = currentLat,
                         lon = currentLon,
+                        isLoadingLocation = isLoadingLocation,
+                        onRefreshLocation = { fetchLocationAndShowApp() },
                         onNewPostClick = {
                             val intent = Intent(this, NewPostActivity::class.java)
                             newPostLauncher.launch(intent)
@@ -212,35 +251,41 @@ class MainActivity : ComponentActivity() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CampusYapApp(lat: Double?, lon: Double?, onNewPostClick: () -> Unit) {
+fun CampusYapApp(
+    lat: Double?, 
+    lon: Double?, 
+    isLoadingLocation: Boolean,
+    onRefreshLocation: () -> Unit,
+    onNewPostClick: () -> Unit
+) {
     val context = LocalContext.current
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = {
             TopAppBar(
-                title = { Text("Posts View") },
+                title = { 
+                    Text(
+                        "CampusYap",
+                        style = MaterialTheme.typography.titleLarge
+                    ) 
+                },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimary,
-                    actionIconContentColor = MaterialTheme.colorScheme.onPrimary
+                    containerColor = DeepCharcoal,
+                    titleContentColor = CampusGold,
+                    actionIconContentColor = CampusGold
                 )
             )
-        },
-        floatingActionButton = {
-            FloatingActionButton(
-                onClick = onNewPostClick,
-                containerColor = MaterialTheme.colorScheme.primary
-            ) {
-                Icon(Icons.Default.Add, contentDescription = "Add post")
-            }
         }
+        // FAB removed as requested for inline creation
     ) { padding ->
         FeedScreen(
             modifier = Modifier,
             scaffoldPadding = padding,
             lat = lat,
-            lon = lon
+            lon = lon,
+            isLoadingLocation = isLoadingLocation,
+            onRefreshLocation = onRefreshLocation
         )
     }
 }

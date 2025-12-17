@@ -16,6 +16,9 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -31,6 +34,8 @@ import kotlinx.coroutines.launch
 @Composable
 fun NewPostScreen(
     viewModel: NewPostViewModel = viewModel(),
+    latitude: Double?,
+    longitude: Double?,
     onPostSuccess: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier
@@ -52,15 +57,15 @@ fun NewPostScreen(
             modifier = Modifier.fillMaxWidth(),
             maxLines = 5,
             isError = uiState.content.length > 200,
-            textStyle = TextStyle(
-                color = MaterialTheme.colorScheme.onSurface
-            ),
+            textStyle = MaterialTheme.typography.bodyLarge.copy(fontSize = 18.sp),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedTextColor = MaterialTheme.colorScheme.onSurface,
                 unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
-                focusedBorderColor = MaterialTheme.colorScheme.primary,
-                unfocusedBorderColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                cursorColor = MaterialTheme.colorScheme.primary
+                focusedBorderColor = Color.Transparent,
+                unfocusedBorderColor = Color.Transparent,
+                cursorColor = MaterialTheme.colorScheme.primary,
+                focusedContainerColor = Color.Transparent,
+                unfocusedContainerColor = Color.Transparent
             )
         )
 
@@ -76,7 +81,15 @@ fun NewPostScreen(
         Button(
             onClick = {
                 scope.launch {
-                    val success = viewModel.postContent()
+                    if (latitude == null || longitude == null) {
+                        Toast.makeText(
+                            context,
+                            "Unable to get location. Please try again.",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                        return@launch
+                    }
+                    val success = viewModel.postContent(latitude, longitude)
                     if (success) onPostSuccess()
                     else Toast.makeText(
                         context,
@@ -86,7 +99,7 @@ fun NewPostScreen(
                 }
             },
             modifier = Modifier.fillMaxWidth(),
-            enabled = !uiState.isPosting
+            enabled = !uiState.isPosting && latitude != null && longitude != null
         ) {
             if (uiState.isPosting) {
                 CircularProgressIndicator(
@@ -102,11 +115,11 @@ fun NewPostScreen(
         Spacer(modifier = Modifier.height(12.dp))
 
         // BACK BUTTON
-        OutlinedButton(
+        TextButton(
             onClick = onBack,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text("Back")
+            Text("Cancel", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

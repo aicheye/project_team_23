@@ -14,7 +14,7 @@ class PostRepository(
     private val preferencesManager: PreferencesManager
 ) {
 
-    suspend fun getPosts(lat: Double?, lon: Double?): Result<List<Post>> {
+    suspend fun getPosts(lat: Double?, lon: Double?, sort: String? = null): Result<List<Post>> {
         Log.d("PostRepository", "Fetching posts…")
 
         return withContext(Dispatchers.IO) {
@@ -26,7 +26,7 @@ class PostRepository(
                 Log.d("PostRepository", "Using deviceId=$deviceId")
                 Log.d("PostRepository", "Authorization header=$authHeader")
 
-                val response = apiService.getPosts(authHeader, lat, lon)
+                val response = apiService.getPosts(authHeader, lat, lon, sort)
 
                 if (!response.isSuccessful) {
                     val code = response.code()
@@ -67,10 +67,16 @@ class PostRepository(
                 val deviceId = preferencesManager.getOrCreateDeviceId()
                 val authHeader = "Bearer $deviceId"
 
+                // Convert vote type: "up" = true, "down" = false, "none" = null (remove vote)
+                val voteBoolean: Boolean? = when (voteType.lowercase()) {
+                    "up" -> true
+                    "down" -> false
+                    else -> null  // "none" or any other value removes the vote
+                }
                 val response = apiService.vote(
                     authHeader = authHeader,
                     id = postId,
-                    body = com.campusyap.data.api.VoteRequest(vote_type = voteType)
+                    body = com.campusyap.data.api.VoteRequest(vote_type = voteBoolean)
                 )
 
                 if (!response.isSuccessful) {

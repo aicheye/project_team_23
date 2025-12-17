@@ -399,7 +399,7 @@ def get_replies_for_post(post_id):
         return []
     
     return db.session.execute(
-        db.select(Reply).filter_by(post_id=post_uuid).order_by(Reply.created_at.asc())
+        db.select(Reply).filter_by(post_id=post_uuid).order_by(Reply.created_at.desc())
     ).scalars().all()
 
 # ============================================================================
@@ -408,8 +408,8 @@ def get_replies_for_post(post_id):
 
 def create_or_update_vote(post_id, anon_id, vote_type):
     """
-    Create or update vote on a post
-    vote_type: True (upvote) or False (downvote)
+    Create, update, or remove vote on a post
+    vote_type: True (upvote), False (downvote), or None (remove vote)
     Returns: Updated post score
     """
     try:
@@ -427,6 +427,19 @@ def create_or_update_vote(post_id, anon_id, vote_type):
 
     # Check if vote exists
     vote = Vote.query.filter_by(post_id=post_uuid, anon_id=anon_id_hash).first()
+
+    # Handle vote removal (vote_type is None)
+    if vote_type is None:
+        if vote:
+            # Remove existing vote and adjust score
+            if vote.vote_type:  # Was upvote
+                post.score -= 1
+            else:  # Was downvote
+                post.score += 1
+            db.session.delete(vote)
+        # If no vote exists and trying to remove, just return current score
+        db.session.commit()
+        return post.score
 
     if vote:
         # Update existing vote
