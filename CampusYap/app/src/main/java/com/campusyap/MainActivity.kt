@@ -237,7 +237,8 @@ fun CampusYapApp(lat: Double?, lon: Double?, onNewPostClick: () -> Unit) {
         }
     ) { padding ->
         FeedScreen(
-            modifier = Modifier.padding(padding),
+            modifier = Modifier,
+            scaffoldPadding = padding,
             lat = lat,
             lon = lon
         )
