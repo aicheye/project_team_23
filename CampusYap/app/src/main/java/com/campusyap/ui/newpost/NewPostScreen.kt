@@ -30,10 +30,10 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun NewPostScreen(
-    viewModel: NewPostViewModel = viewModel(),
     onPostSuccess: () -> Unit,
     onBack: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    viewModel: NewPostViewModel = viewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val scope = rememberCoroutineScope()
@@ -42,7 +42,12 @@ fun NewPostScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(16.dp)
+            .padding(
+                start = 16.dp,
+                end = 16.dp,
+                top = 8.dp,
+                bottom = 16.dp
+            )
     ) {
         OutlinedTextField(
             value = uiState.content,

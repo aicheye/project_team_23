@@ -23,18 +23,19 @@ import com.campusyap.ui.postdetail.PostDetailActivity
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FeedScreen(
+    lat: Double?,
+    lon: Double?,
+    refreshId: Int = 0,
     modifier: Modifier = Modifier,
     scaffoldPadding: PaddingValues = PaddingValues(),
-    feedViewModel: FeedViewModel = viewModel(),
-    lat: Double?,
-    lon: Double?
+    feedViewModel: FeedViewModel = viewModel()
 ) {
     val uiState by feedViewModel.uiState.collectAsState()
     val isRefreshing = uiState.isLoading
     val pullRefreshState = rememberPullToRefreshState()
 
     // Fetch posts once when screen loads (using real location)
-    LaunchedEffect(lat, lon) {
+    LaunchedEffect(lat, lon, refreshId) {
         feedViewModel.refreshPosts(lat = lat, lon = lon)
     }
 
@@ -85,12 +86,12 @@ fun FeedScreen(
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(
-                            start = startPadding + 8.dp,
-                            end = endPadding + 8.dp,
-                            top = topPadding + 8.dp,
-                            bottom = bottomPadding + 8.dp
+                            start = startPadding + 16.dp,
+                            end = endPadding + 16.dp,
+                            top = topPadding + 16.dp,
+                            bottom = bottomPadding + 16.dp
                         ),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         items(uiState.posts) { post ->
                             PostItem(post = post)
@@ -117,7 +118,7 @@ fun PostItem(post: Post) {
             },
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
-        Column(modifier = Modifier.padding(12.dp)) {
+        Column(modifier = Modifier.padding(16.dp)) {
             Text(text = post.content)
             Spacer(modifier = Modifier.height(8.dp))
             Row(

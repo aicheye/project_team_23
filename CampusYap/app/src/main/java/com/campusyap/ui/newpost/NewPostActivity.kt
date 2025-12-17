@@ -53,10 +53,13 @@ class NewPostActivity : ComponentActivity() {
                     }
                 ) { padding ->
                     NewPostScreen(
-                        viewModel = viewModel,
-                        onPostSuccess = { finish() }, // closes activity and returns to feed
+                        onPostSuccess = {
+                            setResult(RESULT_OK)
+                            finish()
+                        }, // closes activity and returns to feed
                         onBack = { finish() },
-                        modifier = Modifier.padding(padding)
+                        modifier = Modifier.padding(padding),
+                        viewModel = viewModel
                     )
                 }
             }

@@ -1,6 +1,7 @@
 package com.campusyap
 
 import android.Manifest
+import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -30,7 +31,9 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -48,6 +51,7 @@ import com.google.android.gms.location.Priority
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.activity.compose.rememberLauncherForActivityResult
 
 class MainActivity : ComponentActivity() {
 
@@ -58,28 +62,6 @@ class MainActivity : ComponentActivity() {
     private lateinit var fusedLocationClient: FusedLocationProviderClient
     private var currentLat: Double? = null
     private var currentLon: Double? = null
-
-    // Register for activity result to refresh feed when returning from NewPostActivity
-    private val newPostLauncher = registerForActivityResult(
-        ActivityResultContracts.StartActivityForResult()
-    ) {
-        // When returning from creating a post, we want to refresh the feed.
-        // However, the FeedScreen is inside the CampusYapApp composable.
-        // We can trigger a refresh by recomposing or using a shared ViewModel/Event.
-        // A simple way is to just let onResume handle it if we were doing it there,
-        // but we removed fetchLocationAndShowApp from onResume to avoid full UI reset.
-
-        // Instead, we can rely on the fact that FeedScreen calls refreshPosts in LaunchedEffect.
-        // But LaunchedEffect only runs on initial composition or key change.
-
-        // To force a refresh, we can invalidate the content or signal the FeedViewModel.
-        // Since we don't have easy access to the FeedViewModel instance here (it's inside FeedScreen),
-        // we might need to restructure slightly or use a shared ViewModel.
-
-        // For now, let's just re-fetch location and show app which will recreate the UI and trigger refresh.
-        // It's not the most efficient but it works for "automatically refresh".
-        fetchLocationAndShowApp()
-    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -186,11 +168,7 @@ class MainActivity : ComponentActivity() {
                 if (PermissionManager.getSavedPermissionState(this)) {
                     CampusYapApp(
                         lat = currentLat,
-                        lon = currentLon,
-                        onNewPostClick = {
-                            val intent = Intent(this, NewPostActivity::class.java)
-                            newPostLauncher.launch(intent)
-                        }
+                        lon = currentLon
                     )
                 } else {
                     PermissionBlockedScreen()
@@ -212,8 +190,21 @@ class MainActivity : ComponentActivity() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CampusYapApp(lat: Double?, lon: Double?, onNewPostClick: () -> Unit) {
+fun CampusYapApp(
+    lat: Double?,
+    lon: Double?
+) {
     val context = LocalContext.current
+    var refreshId by remember { mutableIntStateOf(0) }
+
+    // Register for activity result to refresh feed when returning from NewPostActivity
+    val newPostLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            refreshId++
+        }
+    }
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -229,7 +220,10 @@ fun CampusYapApp(lat: Double?, lon: Double?, onNewPostClick: () -> Unit) {
         },
         floatingActionButton = {
             FloatingActionButton(
-                onClick = onNewPostClick,
+                onClick = {
+                    val intent = Intent(context, NewPostActivity::class.java)
+                    newPostLauncher.launch(intent)
+                },
                 containerColor = MaterialTheme.colorScheme.primary
             ) {
                 Icon(Icons.Default.Add, contentDescription = "Add post")
@@ -237,10 +231,11 @@ fun CampusYapApp(lat: Double?, lon: Double?, onNewPostClick: () -> Unit) {
         }
     ) { padding ->
         FeedScreen(
-            modifier = Modifier,
-            scaffoldPadding = padding,
             lat = lat,
-            lon = lon
+            lon = lon,
+            refreshId = refreshId,
+            modifier = Modifier,
+            scaffoldPadding = padding
         )
     }
 }
