@@ -8,6 +8,7 @@ import com.campusyap.data.model.PostResponse
 import com.campusyap.data.model.RepliesResponse
 import com.campusyap.data.model.CreatePostRequest
 import com.campusyap.data.model.CreatePostResponse
+import com.campusyap.data.model.ReplyRequest // <--- Make sure this is imported
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.GET
@@ -33,7 +34,6 @@ interface CampusYapApiService {
         @Path("deviceId") deviceId: String
     ): Response<ConfirmResponse>
 
-    // New: fetch posts near the given coordinates
     @GET("/api/posts")
     suspend fun getPosts(
         @Header("Authorization") authorization: String,
@@ -41,25 +41,31 @@ interface CampusYapApiService {
         @Query("lon") lon: Double?
     ): Response<PostsResponse>
 
-    // Fetch a single post by ID
     @GET("/api/post/{post_id}")
     suspend fun getPost(
         @Path("post_id") postId: String,
         @Header("Authorization") authorization: String
-    ): Response<PostResponse> // You’ll need a PostResponse data class
+    ): Response<PostResponse>
 
-    // Fetch all replies for a post
     @GET("/api/replies/{post_id}")
     suspend fun getReplies(
         @Path("post_id") postId: String,
         @Header("Authorization") authorization: String
-    ): Response<RepliesResponse> // You’ll need a RepliesResponse data class
+    ): Response<RepliesResponse>
 
-
-    // Create a new post
     @POST("/api/post")
     suspend fun createPost(
         @Header("Authorization") authorization: String,
         @Body request: CreatePostRequest
     ): Response<CreatePostResponse>
+
+    // --- ADD THIS FUNCTION ---
+    @POST("/api/reply/{post_id}")
+    suspend fun postReply(
+        @Path("post_id") postId: String,
+        @Header("Authorization") authorization: String,
+        @Body request: ReplyRequest
+    ): Response<Unit>
+    // We use Response<Unit> because the app currently ignores the response body
+    // on success, but checks the HTTP 201 status code.
 }
