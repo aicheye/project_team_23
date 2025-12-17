@@ -19,90 +19,16 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.campusyap.ui.postdetail.PostDetailActivity
-import com.campusyap.ui.feed.FeedViewModel
 
-
-@Composable
-fun PostItem(post: Post, feedViewModel: FeedViewModel) {
-    val context = LocalContext.current
-    val uiState by feedViewModel.uiState.collectAsState()
-    val voteState = uiState.votesByPostId[post.id] ?: VoteState.NONE
-
-    val upSelected = voteState == VoteState.UP
-    val downSelected = voteState == VoteState.DOWN
-
-
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable {
-                Log.d("FeedScreen", "Post tapped: ${post.id}")
-                val intent = Intent(context, PostDetailActivity::class.java)
-                intent.putExtra("postId", post.id)
-                context.startActivity(intent)
-            },
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-    ) {
-        Column(modifier = Modifier.padding(12.dp)) {
-            Text(text = post.content)
-            Spacer(modifier = Modifier.height(8.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    IconButton(onClick = { feedViewModel.vote(post.id, voteType = "up") }) {
-                        Text(
-                            "▲",
-                            color = if (upSelected)
-                                MaterialTheme.colorScheme.primary
-                            else
-                                MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-
-                    Text(
-                        text = "${post.score}",
-                        modifier = Modifier.padding(horizontal = 6.dp)
-                    )
-
-                    IconButton(onClick = { feedViewModel.vote(post.id, voteType = "down") }) {
-                        Text(
-                            "▼",
-                            color = if (downSelected)
-                                MaterialTheme.colorScheme.primary
-                            else
-                                MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-
-                }
-
-                Text(
-                    text = "${post.replyCount} replies",
-                    modifier = Modifier.weight(1f),
-                    textAlign = TextAlign.Center
-                )
-                Text(
-                    text = post.timeAgo,
-                    modifier = Modifier.weight(1f),
-                    textAlign = TextAlign.End
-                )
-            }
-        }
-    }
-}
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FeedScreen(
+    lat: Double?,
+    lon: Double?,
+    refreshId: Int = 0,
     modifier: Modifier = Modifier,
     scaffoldPadding: PaddingValues = PaddingValues(),
-    feedViewModel: FeedViewModel = viewModel(),
-    lat: Double?,
-    lon: Double?
+    feedViewModel: FeedViewModel = viewModel()
 ) {
     val uiState by feedViewModel.uiState.collectAsState()
     val context = LocalContext.current
@@ -117,7 +43,7 @@ fun FeedScreen(
     val pullRefreshState = rememberPullToRefreshState()
 
     // Fetch posts once when screen loads (using real location)
-    LaunchedEffect(lat, lon) {
+    LaunchedEffect(lat, lon, refreshId) {
         feedViewModel.refreshPosts(lat = lat, lon = lon)
     }
 
@@ -168,22 +94,77 @@ fun FeedScreen(
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(
-                            start = startPadding + 8.dp,
-                            end = endPadding + 8.dp,
-                            top = topPadding + 8.dp,
-                            bottom = bottomPadding + 8.dp
+                            start = startPadding + 16.dp,
+                            end = endPadding + 16.dp,
+                            top = topPadding + 16.dp,
+                            bottom = bottomPadding + 16.dp
                         ),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         items(uiState.posts) { post ->
                             PostItem(post = post, feedViewModel = feedViewModel)
-
-
                         }
                     }
                 }
             }
         }
     }
-
 }
+
+@Composable
+fun PostItem(post: Post, feedViewModel: FeedViewModel) {
+    val context = LocalContext.current
+    val uiState by feedViewModel.uiState.collectAsState()
+    val voteState = uiState.votesByPostId[post.id] ?: VoteState.NONE
+    val upSelected = voteState == VoteState.UP
+    val downSelected = voteState == VoteState.DOWN
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable {
+                Log.d("FeedScreen", "Post tapped: ${post.id}")
+                val intent = Intent(context, PostDetailActivity::class.java)
+                intent.putExtra("postId", post.id)
+                context.startActivity(intent)
+            },
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(text = post.content)
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    IconButton(onClick = { feedViewModel.vote(post.id, "up") }) {
+                        Text(
+                            "▲",
+                            color = if (upSelected) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+
+                    Text(text = "${post.score}", modifier = Modifier.padding(horizontal = 6.dp))
+
+                    IconButton(onClick = { feedViewModel.vote(post.id, "down") }) {
+                        Text(
+                            "▼",
+                            color = if (downSelected) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
+
+                Text(text = "${post.replyCount} replies", modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
+                Text(text = post.timeAgo, modifier = Modifier.weight(1f), textAlign = TextAlign.End)
+            }
+        }
+    }
+}
+
