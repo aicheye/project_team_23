@@ -7,4 +7,4 @@ Authentication note:
 
   `Authorization: Bearer <device_id>`
 
-This README is intentionally short; full API details are in the project docs.
+This README is intentionally short; full details are in the main project directory (`/CampusYap/...`)
