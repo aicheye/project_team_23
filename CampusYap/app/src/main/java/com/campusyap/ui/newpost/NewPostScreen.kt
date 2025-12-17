@@ -34,6 +34,8 @@ import kotlinx.coroutines.launch
 @Composable
 fun NewPostScreen(
     viewModel: NewPostViewModel = viewModel(),
+    latitude: Double?,
+    longitude: Double?,
     onPostSuccess: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier
@@ -79,7 +81,15 @@ fun NewPostScreen(
         Button(
             onClick = {
                 scope.launch {
-                    val success = viewModel.postContent()
+                    if (latitude == null || longitude == null) {
+                        Toast.makeText(
+                            context,
+                            "Unable to get location. Please try again.",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                        return@launch
+                    }
+                    val success = viewModel.postContent(latitude, longitude)
                     if (success) onPostSuccess()
                     else Toast.makeText(
                         context,
@@ -89,7 +99,7 @@ fun NewPostScreen(
                 }
             },
             modifier = Modifier.fillMaxWidth(),
-            enabled = !uiState.isPosting
+            enabled = !uiState.isPosting && latitude != null && longitude != null
         ) {
             if (uiState.isPosting) {
                 CircularProgressIndicator(

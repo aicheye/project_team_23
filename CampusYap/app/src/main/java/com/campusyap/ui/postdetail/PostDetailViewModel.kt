@@ -164,10 +164,13 @@ class PostDetailViewModel(
 
                 if (response.isSuccessful) {
                     Log.d("PostDetailVM", "Reply sent successfully to post $postId")
+                    // Update the reply count in the post
+                    val currentPost = _uiState.value.post
                     _uiState.value = _uiState.value.copy(
                         isSendingReply = false,
                         replyContent = "",
-                        replySuccess = true
+                        replySuccess = true,
+                        post = currentPost?.copy(replyCount = currentPost.replyCount + 1)
                     )
                     loadReplies(postId) // Refresh list
                 } else {
@@ -212,8 +215,12 @@ class PostDetailViewModel(
 
         val current = _uiState.value.voteState
 
-        if (current == desired) {
-            return // Already voted
+        // If clicking the same vote, toggle it off (remove vote)
+        val targetState = if (current == desired) VoteState.NONE else desired
+
+        if (current == targetState) {
+            // No change needed
+            return
         }
 
         fun scoreDelta(from: VoteState, to: VoteState): Int = when (from to to) {
@@ -221,25 +228,34 @@ class PostDetailViewModel(
             VoteState.NONE to VoteState.DOWN -> -1
             VoteState.UP to VoteState.DOWN -> -2
             VoteState.DOWN to VoteState.UP -> 2
+            VoteState.UP to VoteState.NONE -> -1    // Remove upvote
+            VoteState.DOWN to VoteState.NONE -> 1   // Remove downvote
             else -> 0
         }
 
         val postBefore = _uiState.value.post
-        val delta = scoreDelta(current, desired)
+        val delta = scoreDelta(current, targetState)
 
         // Optimistic update
         postBefore?.let {
             _uiState.value = _uiState.value.copy(
                 post = it.copy(score = it.score + delta),
-                voteState = desired
+                voteState = targetState
             )
         }
 
         viewModelScope.launch {
-            val result = repository.vote(postId, voteType)
+            // If removing vote, send "none" to the API
+            val apiVoteType = when (targetState) {
+                VoteState.UP -> "up"
+                VoteState.DOWN -> "down"
+                VoteState.NONE -> "none"
+            }
+            
+            val result = repository.vote(postId, apiVoteType)
 
             result.onSuccess {
-                setVoteInPrefs(postId, desired)
+                setVoteInPrefs(postId, targetState)
             }.onFailure {
                 // Revert on failure
                 _uiState.value = _uiState.value.copy(

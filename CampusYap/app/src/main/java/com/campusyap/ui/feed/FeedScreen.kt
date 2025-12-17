@@ -24,6 +24,9 @@ import androidx.compose.material.icons.filled.ThumbUp
 import androidx.compose.material.icons.filled.ThumbDown
 import androidx.compose.material.icons.filled.Whatshot
 import androidx.compose.material.icons.filled.TrendingUp
+import androidx.compose.material.icons.filled.LocationOff
+import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.outlined.ThumbUp
 import androidx.compose.material.icons.outlined.ThumbDown
 import com.campusyap.ui.postdetail.PostDetailActivity
@@ -41,23 +44,27 @@ fun FeedScreen(
     refreshId: Int = 0,
     modifier: Modifier = Modifier,
     scaffoldPadding: PaddingValues = PaddingValues(),
+    isLoadingLocation: Boolean = false,
+    onRefreshLocation: () -> Unit = {},
     feedViewModel: FeedViewModel = viewModel()
 ) {
     val uiState by feedViewModel.uiState.collectAsState()
     val context = LocalContext.current
-
+    
     LaunchedEffect(Unit) {
         feedViewModel.toasts.collect { msg ->
             android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_SHORT).show()
         }
     }
 
-    val isRefreshing = uiState.isLoading
+    val isRefreshing = uiState.isLoading || isLoadingLocation
     val pullRefreshState = rememberPullToRefreshState()
 
-    // Fetch posts once when screen loads (using real location)
-    LaunchedEffect(lat, lon, refreshId) {
-        feedViewModel.refreshPosts(lat = lat, lon = lon)
+    // Fetch posts when location becomes available
+    LaunchedEffect(lat, lon) {
+        if (lat != null && lon != null) {
+            feedViewModel.refreshPosts(lat = lat, lon = lon)
+        }
     }
 
     Box(
@@ -67,6 +74,7 @@ fun FeedScreen(
             isRefreshing = isRefreshing,
             state = pullRefreshState,
             onRefresh = {
+                // Use the same location coordinates on refresh (no GPS re-fetch)
                 feedViewModel.refreshPosts(lat = lat, lon = lon)
             },
             indicator = {
@@ -81,20 +89,144 @@ fun FeedScreen(
             modifier = Modifier.fillMaxSize()
         ) {
             when {
-                uiState.errorMessage != null -> {
-                    uiState.errorMessage?.let { error ->
+                // Show loading spinner when loading and no posts yet
+                isRefreshing && uiState.posts.isEmpty() && uiState.errorMessage == null -> {
+                    Column(
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .padding(32.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(48.dp),
+                            color = CampusGold,
+                            strokeWidth = 4.dp
+                        )
+                        Spacer(modifier = Modifier.height(16.dp))
                         Text(
-                            text = error,
-                            modifier = Modifier.align(Alignment.Center)
+                            text = "Finding posts near you...",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
+                
+                uiState.errorMessage != null -> {
+                    uiState.errorMessage?.let { error ->
+                        val isGeofenceError = error.contains("outside", ignoreCase = true)
+                        
+                        Column(
+                            modifier = Modifier
+                                .align(Alignment.Center)
+                                .padding(32.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            // Icon based on error type
+                            Card(
+                                colors = CardDefaults.cardColors(
+                                    containerColor = if (isGeofenceError) 
+                                        CampusGold.copy(alpha = 0.15f) 
+                                    else 
+                                        MaterialTheme.colorScheme.errorContainer
+                                ),
+                                shape = MaterialTheme.shapes.large,
+                                modifier = Modifier.padding(bottom = 24.dp)
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(24.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    Icon(
+                                        imageVector = if (isGeofenceError) 
+                                            Icons.Default.LocationOff
+                                        else
+                                            Icons.Default.ErrorOutline,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(64.dp),
+                                        tint = if (isGeofenceError) CampusGold else MaterialTheme.colorScheme.error
+                                    )
+                                    
+                                    Spacer(modifier = Modifier.height(16.dp))
+                                    
+                                    Text(
+                                        text = if (isGeofenceError) "Outside Campus" else "Oops!",
+                                        style = MaterialTheme.typography.headlineSmall,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    
+                                    Text(
+                                        text = if (isGeofenceError) 
+                                            "You're outside the campus area.\nMove closer to campus to view and create posts."
+                                        else 
+                                            error,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                            
+                            // Refresh button - fetches fresh GPS location
+                            Button(
+                                onClick = { onRefreshLocation() },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = CampusGold,
+                                    contentColor = DeepCharcoal
+                                ),
+                                modifier = Modifier.fillMaxWidth(0.6f),
+                                enabled = !isLoadingLocation
+                            ) {
+                                if (isLoadingLocation) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(18.dp),
+                                        color = DeepCharcoal,
+                                        strokeWidth = 2.dp
+                                    )
+                                } else {
+                                    Icon(
+                                        imageVector = Icons.Default.Refresh,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(if (isLoadingLocation) "Getting Location..." else "Check Again")
+                            }
+                        }
+                    }
+                }
 
-                uiState.posts.isEmpty() && !isRefreshing -> {
-                    Text(
-                        text = "No posts nearby",
-                        modifier = Modifier.align(Alignment.Center)
-                    )
+                uiState.posts.isEmpty() -> {
+                    Column(
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .padding(32.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.ChatBubbleOutline,
+                            contentDescription = null,
+                            modifier = Modifier.size(64.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                        )
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Text(
+                            text = "No posts nearby",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "Be the first to start a conversation!",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                        )
+                    }
                 }
 
                 else -> {

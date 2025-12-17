@@ -67,7 +67,12 @@ class PostRepository(
                 val deviceId = preferencesManager.getOrCreateDeviceId()
                 val authHeader = "Bearer $deviceId"
 
-                val voteBoolean = voteType.lowercase() == "up"
+                // Convert vote type: "up" = true, "down" = false, "none" = null (remove vote)
+                val voteBoolean: Boolean? = when (voteType.lowercase()) {
+                    "up" -> true
+                    "down" -> false
+                    else -> null  // "none" or any other value removes the vote
+                }
                 val response = apiService.vote(
                     authHeader = authHeader,
                     id = postId,

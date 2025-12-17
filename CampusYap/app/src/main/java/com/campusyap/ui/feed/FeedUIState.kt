@@ -8,5 +8,6 @@ data class FeedUIState(
     val isPosting: Boolean = false,
     val postSuccess: Boolean = false,
     val votesByPostId: Map<String, VoteState> = emptyMap(),
-    val selectedSort: String = "hot"
+    val selectedSort: String = "hot",
+    val hasShownGeofenceSuccess: Boolean = false
 )

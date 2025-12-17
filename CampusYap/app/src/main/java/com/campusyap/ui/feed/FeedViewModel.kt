@@ -53,36 +53,64 @@ class FeedViewModel(
         sharedPrefs.edit().putString("vote_$postId", vote.name).apply()
     }
 
-    fun refreshPosts(lat: Double? = 43.4723, lon: Double? = -80.5449, sort: String? = null) {
+    fun refreshPosts(lat: Double?, lon: Double?, sort: String? = null) {
         val sortToUse = sort ?: _uiState.value.selectedSort
-        Log.wtf("Loog", "Refreshing posts with sort=$sortToUse")
+        Log.d("FeedVM", "Refreshing posts with lat=$lat, lon=$lon, sort=$sortToUse")
+        
+        // Check if we have valid location
+        if (lat == null || lon == null) {
+            Log.w("FeedVM", "Location not available!")
+            _uiState.value = _uiState.value.copy(
+                isLoading = false,
+                errorMessage = "📍 Unable to get your location. Please ensure location services are enabled."
+            )
+            return
+        }
+        
         _uiState.value = _uiState.value.copy(isLoading = true, errorMessage = null)
         viewModelScope.launch {
             val result = repository.getPosts(lat, lon, sortToUse)
             result.onSuccess { posts ->
-                Log.wtf("Loog", "Fetched ${posts.size} posts")
+                Log.d("FeedVM", "Fetched ${posts.size} posts - inside geofence!")
                 // Load persisted vote states for all fetched posts
                 val persistedVotes = posts.associate { post -> 
                     post.id to getVote(post.id) 
                 }
+                
+                // Show welcome message on first successful load (inside geofence)
+                val isFirstSuccess = !_uiState.value.hasShownGeofenceSuccess
+                if (isFirstSuccess) {
+                    viewModelScope.launch {
+                        _toasts.emit("📍 Welcome! You're in the campus area")
+                    }
+                }
+                
                 _uiState.value = _uiState.value.copy(
                     posts = posts,
                     isLoading = false,
                     errorMessage = null,
-                    votesByPostId = _uiState.value.votesByPostId + persistedVotes
+                    votesByPostId = _uiState.value.votesByPostId + persistedVotes,
+                    hasShownGeofenceSuccess = true
                 )
             }.onFailure { e ->
                 // Avoid printing the whole stacktrace to the logcat for expected HTTP errors
-                Log.wtf("Loog", "Error fetching posts: ${e.message}")
+                Log.d("FeedVM", "Error fetching posts: ${e.message}")
 
                 val message = when {
+                    e.message?.contains("403") == true ->
+                        "📍 You're outside the campus area. Please move closer to campus to view and create posts."
                     e.message?.contains("401") == true || e.message?.contains("Unauthorized", ignoreCase = true) == true ->
                         "Device not verified — please complete verification to view posts."
                     e.message != null -> e.message!!
                     else -> "Failed to fetch posts"
                 }
 
-                _uiState.value = FeedUIState(errorMessage = message)
+                // Reset geofence success flag on 403 so we show welcome again when entering
+                val reset403 = e.message?.contains("403") == true
+                _uiState.value = FeedUIState(
+                    errorMessage = message,
+                    hasShownGeofenceSuccess = if (reset403) false else _uiState.value.hasShownGeofenceSuccess
+                )
             }
         }
     }
@@ -99,9 +127,18 @@ class FeedViewModel(
         _uiState.value = _uiState.value.copy(newPostContent = content)
     }
 
-    fun createPost(lat: Double? = 43.4723, lon: Double? = -80.5449) {
+    fun createPost(lat: Double?, lon: Double?) {
         val content = _uiState.value.newPostContent.trim()
         if (content.isBlank()) return
+        
+        // Check if we have valid location
+        if (lat == null || lon == null) {
+            _uiState.value = _uiState.value.copy(
+                isPosting = false,
+                errorMessage = "📍 Unable to get your location. Please ensure location services are enabled."
+            )
+            return
+        }
 
         _uiState.value = _uiState.value.copy(isPosting = true, errorMessage = null, postSuccess = false)
 
@@ -111,8 +148,8 @@ class FeedViewModel(
                 val authHeader = "Bearer $token"
                 val request = CreatePostRequest(
                     content = content,
-                    latitude = lat ?: 43.4723,
-                    longitude = lon ?: -80.5449
+                    latitude = lat,
+                    longitude = lon
                 )
 
                 val response = apiService.createPost(authHeader, request)
@@ -157,8 +194,11 @@ class FeedViewModel(
 
         val current = _uiState.value.votesByPostId[postId] ?: getVote(postId)
 
-        if (current == desired) {
-            viewModelScope.launch { _toasts.emit("Already voted") }
+        // If clicking the same vote, toggle it off (remove vote)
+        val targetState = if (current == desired) VoteState.NONE else desired
+
+        if (current == targetState) {
+            // No change needed
             return
         }
 
@@ -167,18 +207,20 @@ class FeedViewModel(
             VoteState.NONE to VoteState.DOWN -> -1
             VoteState.UP to VoteState.DOWN -> -2
             VoteState.DOWN to VoteState.UP -> 2
+            VoteState.UP to VoteState.NONE -> -1    // Remove upvote
+            VoteState.DOWN to VoteState.NONE -> 1   // Remove downvote
             else -> 0
         }
 
         val postsBefore = _uiState.value.posts
         val votesBefore = _uiState.value.votesByPostId
 
-        val delta = scoreDelta(current, desired)
+        val delta = scoreDelta(current, targetState)
 
         val updatedPosts = postsBefore.map { p ->
             if (p.id == postId) p.copy(score = p.score + delta) else p
         }
-        val updatedVotes = votesBefore.toMutableMap().apply { put(postId, desired) }
+        val updatedVotes = votesBefore.toMutableMap().apply { put(postId, targetState) }
 
         _uiState.value = _uiState.value.copy(
             posts = updatedPosts,
@@ -186,11 +228,20 @@ class FeedViewModel(
         )
 
         viewModelScope.launch {
-            val result = repository.vote(postId, voteType)
+            // If removing vote, we need to handle this differently
+            // For now, we'll send the opposite vote to effectively cancel, or send "none"
+            val apiVoteType = when (targetState) {
+                VoteState.UP -> "up"
+                VoteState.DOWN -> "down"
+                VoteState.NONE -> "none"  // Backend needs to support this
+            }
+            
+            val result = repository.vote(postId, apiVoteType)
 
             result.onSuccess {
-                setVote(postId, desired)
-                _toasts.emit("Voted!")
+                setVote(postId, targetState)
+                val message = if (targetState == VoteState.NONE) "Vote removed" else "Voted!"
+                _toasts.emit(message)
             }.onFailure {
                 // revert on failure
                 _uiState.value = _uiState.value.copy(
@@ -202,3 +253,4 @@ class FeedViewModel(
         }
     }
 }
+

@@ -17,7 +17,7 @@ import retrofit2.http.POST
 import retrofit2.http.Path
 import retrofit2.http.Query
 
-data class VoteRequest(val vote_type: Boolean)
+data class VoteRequest(val vote_type: Boolean?)  // null = remove vote
 
 
 interface CampusYapApiService {
