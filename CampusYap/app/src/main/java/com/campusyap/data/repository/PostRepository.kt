@@ -59,4 +59,33 @@ class PostRepository(
             }
         }
     }
+    suspend fun vote(postId: String, voteType: String): Result<Unit> {
+        Log.d("PostRepository", "Voting: postId=$postId voteType=$voteType")
+
+        return withContext(Dispatchers.IO) {
+            try {
+                val deviceId = preferencesManager.getOrCreateDeviceId()
+                val authHeader = "Bearer $deviceId"
+
+                val response = apiService.vote(
+                    authHeader = authHeader,
+                    id = postId,
+                    body = com.campusyap.data.api.VoteRequest(vote_type = voteType)
+                )
+
+                if (!response.isSuccessful) {
+                    val code = response.code()
+                    val errorBody = try { response.errorBody()?.string() } catch (_: Exception) { "<unable to read>" }
+                    Log.d("PostRepository", "Vote failed: $code; errorBody=$errorBody")
+                    return@withContext Result.failure(Exception("HTTP $code"))
+                }
+
+                Result.success(Unit)
+            } catch (e: Exception) {
+                Log.e("PostRepository", "Vote request failed", e)
+                Result.failure(e)
+            }
+        }
+    }
+
 }

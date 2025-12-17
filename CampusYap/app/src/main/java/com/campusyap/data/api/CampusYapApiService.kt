@@ -17,6 +17,9 @@ import retrofit2.http.POST
 import retrofit2.http.Path
 import retrofit2.http.Query
 
+data class VoteRequest(val vote_type: String)
+
+
 interface CampusYapApiService {
 
     @POST("/api/verify")
@@ -68,4 +71,12 @@ interface CampusYapApiService {
     ): Response<Unit>
     // We use Response<Unit> because the app currently ignores the response body
     // on success, but checks the HTTP 201 status code.
+
+    @POST("/api/vote/{id}")
+    suspend fun vote(
+        @Header("Authorization") authHeader: String,
+        @Path("id") id: String,
+        @Body body: VoteRequest
+    ): Response<Unit>
+
 }

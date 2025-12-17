@@ -100,9 +100,6 @@ Backend will run on: `http://127.0.0.1:5000`
 
 In `CampusYap/app/src/main/java/com/campusyap/data/api/RetrofitInstance.kt`, ensure the base URL is correct.
 
-For emulators, use `10.0.2.2` for localhost.
-
-For physical devices, use your machine's local network IP.
 
 ---
 
@@ -115,7 +112,6 @@ For physical devices, use your machine's local network IP.
 - Select a device
 - Click **Run ▶**
 - Grant **Location Permission** when prompted
-- **IMPORTANT**: on emulators, location needs to be set manually to around the UWaterloo area via extended controls -> Location
 
 ---
 

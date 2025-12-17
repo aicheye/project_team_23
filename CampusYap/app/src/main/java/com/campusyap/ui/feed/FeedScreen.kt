@@ -31,6 +31,14 @@ fun FeedScreen(
     feedViewModel: FeedViewModel = viewModel()
 ) {
     val uiState by feedViewModel.uiState.collectAsState()
+    val context = LocalContext.current
+
+    LaunchedEffect(Unit) {
+        feedViewModel.toasts.collect { msg ->
+            android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_SHORT).show()
+        }
+    }
+
     val isRefreshing = uiState.isLoading
     val pullRefreshState = rememberPullToRefreshState()
 
@@ -94,7 +102,7 @@ fun FeedScreen(
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         items(uiState.posts) { post ->
-                            PostItem(post = post)
+                            PostItem(post = post, feedViewModel = feedViewModel)
                         }
                     }
                 }
@@ -103,9 +111,15 @@ fun FeedScreen(
     }
 }
 
+// Issue #13: Voting UI logic handled in PostItem via FeedViewModel
+
 @Composable
-fun PostItem(post: Post) {
+fun PostItem(post: Post, feedViewModel: FeedViewModel) {
     val context = LocalContext.current
+    val uiState by feedViewModel.uiState.collectAsState()
+    val voteState = uiState.votesByPostId[post.id] ?: VoteState.NONE
+    val upSelected = voteState == VoteState.UP
+    val downSelected = voteState == VoteState.DOWN
 
     Card(
         modifier = Modifier
@@ -121,26 +135,38 @@ fun PostItem(post: Post) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(text = post.content)
             Spacer(modifier = Modifier.height(8.dp))
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "Score: ${post.score}",
-                    modifier = Modifier.weight(1f),
-                    textAlign = TextAlign.Start
-                )
-                Text(
-                    text = "${post.replyCount} replies",
-                    modifier = Modifier.weight(1f),
-                    textAlign = TextAlign.Center
-                )
-                Text(
-                    text = post.timeAgo,
-                    modifier = Modifier.weight(1f),
-                    textAlign = TextAlign.End
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    IconButton(onClick = { feedViewModel.vote(post.id, "up") }) {
+                        Text(
+                            "▲",
+                            color = if (upSelected) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+
+                    Text(text = "${post.score}", modifier = Modifier.padding(horizontal = 6.dp))
+
+                    IconButton(onClick = { feedViewModel.vote(post.id, "down") }) {
+                        Text(
+                            "▼",
+                            color = if (downSelected) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
+
+                Text(text = "${post.replyCount} replies", modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
+                Text(text = post.timeAgo, modifier = Modifier.weight(1f), textAlign = TextAlign.End)
             }
         }
     }
 }
+
