@@ -1,28 +1,30 @@
-from flask import request, jsonify, current_app
-from sqlalchemy import text
-from .services import (
-    authenticate,
-    RateLimitExceeded,
-    create_verification_record,
-    send_verification_email,
-    confirm_token,
-    verify_device_email,
-    create_post,
-    get_posts_by_location,
-    get_post_by_id,
-    create_reply,
-    get_replies_for_post,
-    create_or_update_vote,
-    create_flag,
-    haversine_float
-)
-from .models import db
-from datetime import datetime, timezone
-import re
-import sys
-import git
 import os
 import platform
+import re
+import sys
+from datetime import datetime, timezone
+
+import git
+from flask import current_app, jsonify, request
+from sqlalchemy import text
+
+from .models import db
+from .services import (
+    RateLimitExceeded,
+    authenticate,
+    confirm_token,
+    create_flag,
+    create_or_update_vote,
+    create_post,
+    create_reply,
+    create_verification_record,
+    get_post_by_id,
+    get_posts_by_location,
+    get_replies_for_post,
+    haversine_float,
+    send_verification_email,
+    verify_device_email,
+)
 
 ALLOWED_DOMAINS = {'uwaterloo.ca', 'mylaurier.ca'}
 
@@ -330,6 +332,7 @@ def init_routes(app):
             }), 200
 
         except Exception as e:
+            current_app.logger.exception('Failed to fetch posts')
             return jsonify({"error": f"Failed to fetch posts: {str(e)}"}), 500
 
     # --- ADDED ROUTE ---
@@ -505,6 +508,8 @@ def init_routes(app):
             }), 201
 
         except Exception as e:
+            import traceback
+            traceback.print_exc()
             return jsonify({"error": f"Failed to vote: {str(e)}"}), 500
 
     # ========================================================================
