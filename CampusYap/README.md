@@ -132,38 +132,7 @@ If location permission is denied:
 
 ## Environment Variable Configuration
 
-### Backend Environment Variables
-
-The backend uses the following environment variables (optional):
-
-- `FLASK_ENV` - Set to `development` or `production` (default: `production`)
-- `DATABASE_URL` - Database connection string (default: SQLite `instance/campusyap.db`)
-- `SECRET_KEY` - Flask secret key for sessions (auto-generated if not set)
-- `PORT` - Server port (default: `5000`)
-- `HOST` - Server host (default: `127.0.0.1`)
-
-Create a `.env` file in `CampusYap-Backend/` directory:
-```
-FLASK_ENV=development
-DATABASE_URL=sqlite:///instance/campusyap.db
-SECRET_KEY=your-secret-key-here
-PORT=5000
-HOST=0.0.0.0
-```
-
-### Frontend Configuration
-
-The Android app requires configuration in `RetrofitInstance.kt`:
-
-- `BASE_URL` - Backend API endpoint
-  - For emulator: `http://10.0.2.2:5000/`
-  - For physical device: `http://<your-local-ip>:5000/`
-  - For production: `https://your-backend-domain.com/`
-
-Example:
-```kotlin
-private const val BASE_URL = "http://10.0.2.2:5000/"
-```
+See CampusYap-Backend/.env.example for environment variable configuration. You must use the provided Mailtrap API key for email verification.
 
 ---
 
