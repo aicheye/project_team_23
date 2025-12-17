@@ -1,8 +1,9 @@
-package com.example.campusyap
+package com.campusyap
 
 import android.content.Context
 import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
+import androidx.core.content.edit
 
 object PermissionManager {
 
@@ -20,7 +21,7 @@ object PermissionManager {
     // Save the permission result so the app knows if the user denied
     fun savePermissionState(context: Context, granted: Boolean) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        prefs.edit().putBoolean(KEY_LOCATION_GRANTED, granted).apply()
+        prefs.edit { putBoolean(KEY_LOCATION_GRANTED, granted) }
     }
 
     // Retrieve previously saved permission state

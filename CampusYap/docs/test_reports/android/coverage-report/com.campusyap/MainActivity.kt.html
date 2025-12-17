@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>MainActivity.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=0;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">debug</a> &gt; <a href="index.source.html" class="el_package">com.campusyap</a> &gt; <span class="el_source">MainActivity.kt</span></div><h1>MainActivity.kt</h1><pre class="source lang-java linenums">package com.campusyap
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountBox
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material3.*
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.LayoutDirection
+import com.campusyap.ui.feed.FeedScreen
+import com.campusyap.ui.theme.CampusYapTheme
+
+<span class="nc" id="L21">class MainActivity : ComponentActivity() {</span>
+    override fun onCreate(savedInstanceState: Bundle?) {
+<span class="nc" id="L23">        super.onCreate(savedInstanceState)</span>
+<span class="nc" id="L24">        enableEdgeToEdge()</span>
+<span class="nc" id="L25">        setContent {</span>
+<span class="nc bnc" id="L26" title="All 2 branches missed.">            CampusYapTheme {</span>
+<span class="nc bnc" id="L27" title="All 2 branches missed.">                CampusYapApp()</span>
+<span class="nc" id="L28">            }</span>
+<span class="nc" id="L29">        }</span>
+<span class="nc" id="L30">    }</span>
+}
+
+@Composable
+<span class="nc bnc" id="L34" title="All 6 branches missed.">fun CampusYapApp() {</span>
+<span class="nc" id="L35">    var currentDestination by remember { mutableStateOf(AppDestinations.HOME) }</span>
+
+<span class="nc bnc" id="L37" title="All 2 branches missed.">    NavigationSuiteScaffold(</span>
+<span class="nc" id="L38">        navigationSuiteItems = {</span>
+<span class="nc" id="L39">            AppDestinations.entries.forEach { destination -&gt;</span>
+<span class="nc" id="L40">                item(</span>
+<span class="nc" id="L41">                    icon = {</span>
+<span class="nc bnc" id="L42" title="All 2 branches missed.">                        Icon(destination.icon, contentDescription = destination.label)</span>
+<span class="nc" id="L43">                    },</span>
+<span class="nc bnc" id="L44" title="All 2 branches missed.">                    label = { Text(destination.label) },</span>
+<span class="nc bnc" id="L45" title="All 2 branches missed.">                    selected = destination == currentDestination,</span>
+<span class="nc" id="L46">                    onClick = { currentDestination = destination }</span>
+                )
+<span class="nc" id="L48">            }</span>
+<span class="nc" id="L49">        }</span>
+<span class="nc" id="L50">    ) {</span>
+<span class="nc bnc" id="L51" title="All 2 branches missed.">        Scaffold(modifier = Modifier.fillMaxSize()) { padding -&gt;</span>
+            // Remove top padding so the FeedScreen content can extend to the top of the window.
+            // Keep start/end and bottom padding to avoid overlapping navigation bars.
+<span class="nc" id="L54">            val start = padding.calculateStartPadding(LayoutDirection.Ltr)</span>
+<span class="nc" id="L55">            val end = padding.calculateEndPadding(LayoutDirection.Ltr)</span>
+<span class="nc" id="L56">            val bottom = padding.calculateBottomPadding()</span>
+
+<span class="nc bnc" id="L58" title="All 6 branches missed.">            when (currentDestination) {</span>
+<span class="nc" id="L59">                AppDestinations.HOME -&gt; FeedScreen(</span>
+<span class="nc" id="L60">                    modifier = Modifier.padding(start = start, end = end, bottom = bottom),</span>
+<span class="nc" id="L61">                    scaffoldPadding = padding</span>
+                )
+<span class="nc" id="L63">                AppDestinations.FAVORITES -&gt; Text(</span>
+<span class="nc" id="L64">                    text = &quot;Favorites&quot;,</span>
+<span class="nc" id="L65">                    modifier = Modifier.padding(padding)</span>
+                )
+<span class="nc" id="L67">                AppDestinations.PROFILE -&gt; Text(</span>
+<span class="nc" id="L68">                    text = &quot;Profile&quot;,</span>
+<span class="nc" id="L69">                    modifier = Modifier.padding(padding)</span>
+                )
+            }
+<span class="nc" id="L72">        }</span>
+<span class="nc" id="L73">    }</span>
+<span class="nc bnc" id="L74" title="All 2 branches missed.">}</span>
+
+<span class="nc" id="L76">enum class AppDestinations(</span>
+<span class="nc" id="L77">    val label: String,</span>
+<span class="nc" id="L78">    val icon: ImageVector</span>
+) {
+<span class="nc" id="L80">    HOME(&quot;Home&quot;, Icons.Default.Home),</span>
+<span class="nc" id="L81">    FAVORITES(&quot;Favorites&quot;, Icons.Default.Favorite),</span>
+<span class="nc" id="L82">    PROFILE(&quot;Profile&quot;, Icons.Default.AccountBox),</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span>Generated by the Android Gradle plugin 8.9.1</div></body></html>

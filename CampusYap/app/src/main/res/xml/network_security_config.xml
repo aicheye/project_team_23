@@ -1,12 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <network-security-config>
     <!-- TODO: CHANGE THIS BEFORE PRODUCTION -->
-    <base-config cleartextTrafficPermitted="true">
+    <base-config cleartextTrafficPermitted="false">
         <trust-anchors>
             <certificates src="system" />
         </trust-anchors>
     </base-config>
+
+    <!-- Allow cleartext only to the Android emulator host 10.0.2.2 -->
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">10.0.2.2</domain>
+    </domain-config>
+
     <debug-overrides>
+        <!-- When running debuggable builds allow cleartext for development/testing -->
+        <base-config cleartextTrafficPermitted="true" />
         <trust-anchors>
             <certificates src="system" />
             <certificates src="user" />

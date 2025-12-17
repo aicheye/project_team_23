@@ -30,7 +30,7 @@ class PostRepository(
 
                 if (!response.isSuccessful) {
                     val code = response.code()
-                    val errorBody = try { response.errorBody()?.string() } catch (e: Exception) { "<unable to read>" }
+                    val errorBody = try { response.errorBody()?.string() } catch (_: Exception) { "<unable to read>" }
                     Log.d("PostRepository", "Response not successful: $code; errorBody=$errorBody")
                     return@withContext Result.failure(Exception("HTTP $code"))
                 }

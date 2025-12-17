@@ -1,7 +1,8 @@
-from flask_sqlalchemy import SQLAlchemy
-from datetime import datetime, timezone
 import uuid
-from sqlalchemy import CheckConstraint, UniqueConstraint, Index, event, func
+from datetime import datetime, timezone
+
+from flask_sqlalchemy import SQLAlchemy
+from sqlalchemy import CheckConstraint, Float, Index, UniqueConstraint, event, func
 from sqlalchemy.ext.hybrid import hybrid_property
 
 # Initialize the database connector
@@ -52,7 +53,7 @@ class Verification(db.Model):
     )
 
     def __repr__(self):
-        return (f'<Verification device={self.device[:8]} email={self.email} verified={self.verified}')
+        return (f'<Verification device={self.device_id[:8]} email={self.email} verified={self.verified}')
 
 
 # ============================================================================
@@ -63,7 +64,7 @@ class Post(db.Model):
     __tablename__ = 'posts'
 
     id = db.Column(db.Uuid, primary_key=True, default=uuid.uuid4, nullable=False)
-    anon_id = db.Column(db.String(128), nullable=False)
+    anon_id = db.Column(db.String(64), nullable=False)
     content = db.Column(db.Text, nullable=False)
     latitude = db.Column(db.Float, nullable=True)  # round to 2 dp
     longitude = db.Column(db.Float, nullable=True)
@@ -97,14 +98,24 @@ class Post(db.Model):
 
     @hybrid_property
     def rank_score(self):
-        hours_since_created = (datetime.now(timezone.utc) - self.created_at).total_seconds() / 3600
+        # Ensure created_at is timezone-aware before arithmetic to avoid
+        # "can't subtract offset-naive and offset-aware datetimes" errors
+        created = self.created_at
+        if isinstance(created, datetime) and created.tzinfo is None:
+            created = created.replace(tzinfo=timezone.utc)
+
+        hours_since_created = (datetime.now(timezone.utc) - created).total_seconds() / 3600
         return self.score - (0.1 * hours_since_created)
 
     @rank_score.expression
-    def rank_score(self):
-        seconds_since_created = func.unix_timestamp(func.now()) - func.unix_timestamp(self.created_at)
-        hours_since_created = seconds_since_created / 3600
-        return self.score - (0.1 * hours_since_created)
+    def rank_score(cls):
+        # Compute hours since creation in SQL (MySQL-compatible). We use
+        # UNIX_TIMESTAMP() to get epoch seconds for both now and created_at,
+        # subtract and divide by 3600 to get hours.
+        now_secs = func.unix_timestamp()
+        created_secs = func.unix_timestamp(cls.created_at)
+        hours = (now_secs - created_secs) / 3600.0
+        return cls.score - (0.1 * hours)
 
     def __repr__(self):
         return (f'<Post {self.id} score={self.score} flags={self.flag_count} hidden={self.hidden}>')
@@ -119,7 +130,9 @@ class Reply(db.Model):
 
     id = db.Column(db.Uuid, primary_key=True, default=uuid.uuid4, nullable=False)
     post_id = db.Column(db.Uuid, db.ForeignKey('posts.id', ondelete='CASCADE'), nullable=False)
-    anon_id = db.Column(db.String(128), nullable=False)
+    # Store hashed anonymous id (SHA-256 hex) as a 64-char string
+    anon_id = db.Column(db.String(64), nullable=False)
+    # Body of the reply (was missing which caused migration error)
     content = db.Column(db.Text, nullable=False)
     created_at = db.Column(db.DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False)
 
@@ -140,15 +153,17 @@ class Vote(db.Model):
 
     id = db.Column(db.Uuid, primary_key=True, default=uuid.uuid4, nullable=False)
     post_id = db.Column(db.Uuid, db.ForeignKey('posts.id', ondelete='CASCADE'), nullable=False)
-    anon_id = db.Column(db.String(128), nullable=False)
+    # Store hashed anonymous id (SHA-256 hex) as a 64-char string
+    anon_id = db.Column(db.String(64), nullable=False)
     vote_type = db.Column(db.Boolean, nullable=False)
-    created_at = db.Column(db.DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False)
 
     # Constraints
     __table_args__ = (
         CheckConstraint("vote_type IN (0, 1)", name='valid_vote_type'),
         UniqueConstraint('post_id', 'anon_id', name='one_vote_per_user'),
     )
+
+    created_at = db.Column(db.DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False)
 
     def __repr__(self):
         return (f'<Vote {self.id} post_id={self.post_id} type={self.vote_type}>')
@@ -163,8 +178,10 @@ class Flag(db.Model):
 
     id = db.Column(db.Uuid, primary_key=True, default=uuid.uuid4, nullable=False)
     post_id = db.Column(db.Uuid, db.ForeignKey('posts.id', ondelete='CASCADE'), nullable=False)
-    anon_id = db.Column(db.String(128), nullable=False)
     reason = db.Column(db.String(50), nullable=True)
+    # Store hashed anonymous id (SHA-256 hex) as a 64-char string
+    anon_id = db.Column(db.String(64), nullable=False)
+
     created_at = db.Column(db.DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False)
 
     # Constraints

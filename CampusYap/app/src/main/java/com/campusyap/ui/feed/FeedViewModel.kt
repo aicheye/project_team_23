@@ -12,16 +12,13 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
 class FeedViewModel(
-    application: Application,
-    private val repository: PostRepository = PostRepository(RetrofitInstance.apiService, PreferencesManager(application.applicationContext))
+    application: Application
 ) : AndroidViewModel(application) {
 
-    // Secondary constructor that takes only Application so the default AndroidViewModelFactory
-    // (which looks for a constructor with a single Application parameter via reflection)
-    // can successfully instantiate this ViewModel.
-    constructor(application: Application) : this(
-        application,
-        PostRepository(RetrofitInstance.apiService, PreferencesManager(application.applicationContext))
+    // Initialize repository using the application context so the ViewModel has a single-arg constructor
+    private val repository: PostRepository = PostRepository(
+        RetrofitInstance.apiService,
+        PreferencesManager(application.applicationContext)
     )
 
     private val _uiState = MutableStateFlow(FeedUIState())
