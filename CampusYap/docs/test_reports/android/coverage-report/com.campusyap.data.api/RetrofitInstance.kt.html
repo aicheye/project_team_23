@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RetrofitInstance.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=0;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">debug</a> &gt; <a href="index.source.html" class="el_package">com.campusyap.data.api</a> &gt; <span class="el_source">RetrofitInstance.kt</span></div><h1>RetrofitInstance.kt</h1><pre class="source lang-java linenums">package com.campusyap.data.api
+
+import android.util.Log
+import okhttp3.OkHttpClient
+import okhttp3.logging.HttpLoggingInterceptor
+import retrofit2.Retrofit
+import retrofit2.converter.gson.GsonConverterFactory
+import java.util.concurrent.TimeUnit
+
+object RetrofitInstance {
+<span class="nc" id="L11">    private val loggingInterceptor = HttpLoggingInterceptor().apply {</span>
+<span class="nc" id="L12">        level = HttpLoggingInterceptor.Level.BODY</span>
+<span class="nc" id="L13">    }</span>
+
+<span class="nc" id="L15">    private val okHttpClient = OkHttpClient.Builder()</span>
+<span class="nc" id="L16">        .addInterceptor(loggingInterceptor)</span>
+<span class="nc" id="L17">        .addInterceptor { chain -&gt;</span>
+            try {
+                chain.proceed(chain.request())
+            } catch (e: Exception) {
+                Log.e(&quot;RetrofitInstance&quot;, &quot;Network error: ${e.message}&quot;, e)
+                throw e
+            }
+        }
+<span class="nc" id="L25">        .connectTimeout(10, TimeUnit.SECONDS)</span>
+<span class="nc" id="L26">        .readTimeout(10, TimeUnit.SECONDS)</span>
+<span class="nc" id="L27">        .writeTimeout(10, TimeUnit.SECONDS)</span>
+<span class="nc" id="L28">        .retryOnConnectionFailure(true)</span>
+<span class="nc" id="L29">        .build()</span>
+
+    // Default base URL used in normal runs. Tests can override via `setBaseUrl`.
+    @Volatile
+<span class="nc" id="L33">    private var baseUrl: String = &quot;http://10.0.2.2:5000/&quot;</span>
+
+    @Volatile
+<span class="nc" id="L36">    private var retrofit: Retrofit = buildRetrofit(baseUrl)</span>
+
+    @Volatile
+<span class="nc" id="L39">    private var apiService: CampusYapApiService = retrofit.create(CampusYapApiService::class.java)</span>
+
+    private fun buildRetrofit(url: String): Retrofit {
+        // Diagnostic log to confirm which base URL is being used when building Retrofit
+<span class="nc" id="L43">        Log.d(&quot;RetrofitInstance&quot;, &quot;buildRetrofit - baseUrl=$url&quot;)</span>
+<span class="nc" id="L44">        return Retrofit.Builder()</span>
+<span class="nc" id="L45">            .baseUrl(url)</span>
+<span class="nc" id="L46">            .client(okHttpClient)</span>
+<span class="nc" id="L47">            .addConverterFactory(GsonConverterFactory.create())</span>
+<span class="nc" id="L48">            .build()</span>
+    }
+
+    /**
+     * Replace the base URL at runtime and rebuild Retrofit + API service.
+     * Intended for tests (instrumentation) to point to MockWebServer.
+     */
+    @Synchronized
+    fun setBaseUrl(url: String) {
+<span class="nc bnc" id="L57" title="All 2 branches missed.">        if (!url.endsWith(&quot;/&quot;)) {</span>
+<span class="nc" id="L58">            baseUrl = url + &quot;/&quot;</span>
+        } else {
+<span class="nc" id="L60">            baseUrl = url</span>
+        }
+<span class="nc" id="L62">        Log.d(&quot;RetrofitInstance&quot;, &quot;setBaseUrl -&gt; $baseUrl&quot;)</span>
+<span class="nc" id="L63">        retrofit = buildRetrofit(baseUrl)</span>
+<span class="nc" id="L64">        apiService = retrofit.create(CampusYapApiService::class.java)</span>
+<span class="nc" id="L65">        Log.d(&quot;RetrofitInstance&quot;, &quot;Retrofit rebuilt; apiService recreated&quot;)</span>
+<span class="nc" id="L66">    }</span>
+
+<span class="nc" id="L68">    fun getBaseUrl(): String = baseUrl</span>
+
+<span class="nc" id="L70">    fun getRetrofit(): Retrofit = retrofit</span>
+
+<span class="nc" id="L72">    fun getApiService(): CampusYapApiService = apiService</span>
+
+    // Backwards-compatible lazy vals for callers expecting these names
+    // (small wrappers to the mutable instances above)
+    val retrofitInstance: Retrofit
+<span class="nc" id="L77">        get() = getRetrofit()</span>
+
+    val api: CampusYapApiService
+<span class="nc" id="L80">        get() = getApiService()</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span>Generated by the Android Gradle plugin 8.9.1</div></body></html>

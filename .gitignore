@@ -16,6 +16,7 @@ venv.bak/
 *.egg-info/
 dist/
 build/
+.gradle/
 
 # Flask stuff
 instance/
@@ -55,3 +56,4 @@ celerybeat-schedule
 # others
 *.bak
 *.tmp
+local.properties

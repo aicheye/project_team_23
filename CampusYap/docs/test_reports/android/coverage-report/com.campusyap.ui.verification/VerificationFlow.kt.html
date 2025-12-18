@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>VerificationFlow.kt</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=0;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">debug</a> &gt; <a href="index.source.html" class="el_package">com.campusyap.ui.verification</a> &gt; <span class="el_source">VerificationFlow.kt</span></div><h1>VerificationFlow.kt</h1><pre class="source lang-java linenums">package com.campusyap.ui.verification
+
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+
+@Composable
+<span class="nc" id="L9">fun VerificationFlow(</span>
+    viewModel: VerificationViewModel,
+    onVerificationComplete: () -&gt; Unit
+<span class="nc bnc" id="L12" title="All 14 branches missed.">) {</span>
+<span class="nc" id="L13">    val uiState by viewModel.uiState.collectAsState()</span>
+<span class="nc" id="L14">    var errorMessage by remember { mutableStateOf&lt;String?&gt;(null) }</span>
+
+    // Show error snackbar
+<span class="nc bnc" id="L17" title="All 2 branches missed.">    LaunchedEffect(uiState) {</span>
+<span class="nc bnc" id="L18" title="All 2 branches missed.">        if (uiState is VerificationUiState.Error) {</span>
+<span class="nc" id="L19">            errorMessage = (uiState as VerificationUiState.Error).message</span>
+        }
+<span class="nc" id="L21">    }</span>
+
+    // Navigate when verification is successful
+<span class="nc bnc" id="L24" title="All 4 branches missed.">    LaunchedEffect(uiState) {</span>
+<span class="nc bnc" id="L25" title="All 2 branches missed.">        if (uiState is VerificationUiState.Success) {</span>
+<span class="nc" id="L26">            onVerificationComplete()</span>
+        }
+<span class="nc" id="L28">    }</span>
+
+<span class="nc bnc" id="L30" title="All 2 branches missed.">    Scaffold(</span>
+<span class="nc" id="L31">        snackbarHost = {</span>
+<span class="nc bnc" id="L32" title="All 2 branches missed.">            if (errorMessage != null) {</span>
+<span class="nc bnc" id="L33" title="All 2 branches missed.">                Snackbar(</span>
+<span class="nc" id="L34">                    action = {</span>
+<span class="nc bnc" id="L35" title="All 2 branches missed.">                        TextButton(onClick = { errorMessage = null }) {</span>
+<span class="nc bnc" id="L36" title="All 2 branches missed.">                            Text(&quot;Dismiss&quot;)</span>
+<span class="nc" id="L37">                        }</span>
+<span class="nc" id="L38">                    },</span>
+<span class="nc" id="L39">                    modifier = Modifier.padding()</span>
+<span class="nc" id="L40">                ) {</span>
+<span class="nc bnc" id="L41" title="All 4 branches missed.">                    Text(errorMessage ?: &quot;&quot;)</span>
+<span class="nc" id="L42">                }</span>
+            }
+<span class="nc" id="L44">        }</span>
+<span class="nc" id="L45">    ) { paddingValues -&gt;</span>
+<span class="nc bnc" id="L46" title="All 2 branches missed.">        when (val state = uiState) {</span>
+<span class="nc bnc" id="L47" title="All 2 branches missed.">            is VerificationUiState.Initial,</span>
+<span class="nc bnc" id="L48" title="All 2 branches missed.">            is VerificationUiState.EmailEntry -&gt; {</span>
+<span class="nc" id="L49">                EmailEntryScreen(</span>
+<span class="nc" id="L50">                    onSendCode = { email -&gt;</span>
+<span class="nc" id="L51">                        viewModel.sendVerificationCode(email)</span>
+<span class="nc" id="L52">                    },</span>
+<span class="nc" id="L53">                    modifier = Modifier.padding(paddingValues)</span>
+                )
+            }
+
+<span class="nc bnc" id="L57" title="All 2 branches missed.">            is VerificationUiState.Loading -&gt; {</span>
+<span class="nc" id="L58">                LoadingScreen(modifier = Modifier.padding(paddingValues))</span>
+            }
+
+<span class="nc bnc" id="L61" title="All 2 branches missed.">            is VerificationUiState.TokenEntry -&gt; {</span>
+<span class="nc" id="L62">                TokenEntryScreen(</span>
+<span class="nc" id="L63">                    email = state.email,</span>
+<span class="nc" id="L64">                    onVerify = { token -&gt;</span>
+<span class="nc" id="L65">                        viewModel.verifyToken(token)</span>
+<span class="nc" id="L66">                    },</span>
+<span class="nc" id="L67">                    onBackToEmail = {</span>
+<span class="nc" id="L68">                        viewModel.resetToEmailEntry()</span>
+<span class="nc" id="L69">                    },</span>
+<span class="nc" id="L70">                    modifier = Modifier.padding(paddingValues)</span>
+                )
+            }
+
+<span class="nc bnc" id="L74" title="All 2 branches missed.">            is VerificationUiState.Error -&gt; {</span>
+                // Show the error screen but allow retry
+<span class="nc" id="L76">                when {</span>
+<span class="nc bnc" id="L77" title="All 2 branches missed.">                    state.message.contains(&quot;token&quot;, ignoreCase = true) ||</span>
+<span class="nc bnc" id="L78" title="All 2 branches missed.">                    state.message.contains(&quot;expired&quot;, ignoreCase = true) -&gt; {</span>
+                        // If it's a token error, show token entry
+<span class="nc" id="L80">                        viewModel.resetToEmailEntry()</span>
+<span class="nc" id="L81">                        EmailEntryScreen(</span>
+<span class="nc" id="L82">                            onSendCode = { email -&gt;</span>
+<span class="nc" id="L83">                                viewModel.sendVerificationCode(email)</span>
+<span class="nc" id="L84">                            },</span>
+<span class="nc" id="L85">                            modifier = Modifier.padding(paddingValues)</span>
+                        )
+                    }
+<span class="nc" id="L88">                    else -&gt; {</span>
+                        // For other errors, show email entry
+<span class="nc" id="L90">                        EmailEntryScreen(</span>
+<span class="nc" id="L91">                            onSendCode = { email -&gt;</span>
+<span class="nc" id="L92">                                viewModel.sendVerificationCode(email)</span>
+<span class="nc" id="L93">                            },</span>
+<span class="nc" id="L94">                            modifier = Modifier.padding(paddingValues)</span>
+                        )
+                    }
+                }
+            }
+
+<span class="nc bnc" id="L100" title="All 2 branches missed.">            is VerificationUiState.Success -&gt; {</span>
+                // Will navigate away via LaunchedEffect
+<span class="nc" id="L102">                LoadingScreen(modifier = Modifier.padding(paddingValues))</span>
+            }
+        }
+<span class="nc" id="L105">    }</span>
+<span class="nc bnc" id="L106" title="All 2 branches missed.">}</span>
+
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span>Generated by the Android Gradle plugin 8.9.1</div></body></html>
